@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="estilo.css">
 <link rel="stylesheet" href="css/ficha-lugar.css">
 <link rel="stylesheet" href="css/seres.css">
+<link rel="stylesheet" href="css/bancada.css">
 <link rel="stylesheet" href="css/andares.css">
 </head>
 <body>
@@ -21,23 +22,18 @@
   <canvas id="tela"></canvas>
   <canvas id="guia" aria-hidden="true"></canvas>
   <canvas id="antigo" aria-hidden="true"></canvas>
-  <div id="barra" role="toolbar" aria-label="Desfazer e zoom">
-    <button id="desfaz" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled><svg><use href="#i-desfaz"/></svg></button>
-    <button id="refaz" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled><svg><use href="#i-refaz"/></svg></button>
-    <i></i>
-    <button id="menos" title="Afastar" aria-label="Afastar"><svg><use href="#i-menos"/></svg></button>
-    <button id="mais" title="Aproximar" aria-label="Aproximar"><svg><use href="#i-mais"/></svg></button>
-    <button id="inteiro" title="Ver o mapa inteiro (0)" aria-label="Ver o mapa inteiro"><svg><use href="#i-inteiro"/></svg></button>
-  </div>
   <div id="rumo" hidden>
-    <div id="modo" role="radiogroup" aria-label="Forma do mundo">
-      <button role="radio" data-m="0" aria-checked="true"><svg viewBox="0 0 32 32"><path d="M4 8.5 12 6l8 3 8-2.5v17L20 26l-8-3-8 2.5zM12 6v17M20 9v17"/></svg>Plano</button>
-      <button role="radio" data-m="1" aria-checked="false"><svg viewBox="0 0 32 32"><circle cx="16" cy="14.500" r="9.500"/><path d="M8.500 9c3-.5 3.500 2 6 1.500s2-3 1-5M8 18c3-1 5 0 5.500 2s1 2.500.5 3.700M24.800 11c-2.500-.5-4.800 1-4.300 3s3 1.500 3.500 4M16 27v2.500M11.500 29.500h9"/></svg>Globo</button>
-    </div>
     <p id="onde"></p>
   </div>
   <div id="beira" aria-hidden="true"></div>
   <div id="convite" role="dialog" aria-label="Vista inclinada" inert></div>
+  <nav id="regua" aria-label="Descer do planeta à mesa" hidden><i></i></nav>
+  <div id="escala" hidden><i></i><span></span></div>
+  <div id="recado" role="status" aria-live="polite"></div>
+  <div id="espera"><div><svg viewBox="0 0 120 60"><path pathLength="1" d="M2 52 26 20l12 14 20-28 22 30 9-11 29 27"/></svg><p id="esperaTxt">Preparando as tintas</p></div></div>
+</main>
+
+<div id="faixa" aria-label="Vista e zoom">
   <div id="olhar">
     <div class="chave2" role="radiogroup" aria-label="Vista do mapa">
       <button role="radio" data-v="cima" aria-checked="true" title="Ver de cima (V)"><svg viewBox="0 0 92 52"><path class="folha" d="M22 4h48v44H22z"/><path d="M38 4v44M54 4v44M22 18.700h48M22 33.300h48"/></svg><span>De cima</span></button>
@@ -51,11 +47,19 @@
       <input type="range" id="incl" min="6" max="68" step="1" aria-label="Inclinação" title="Inclinação">
     </div></div>
   </div>
-  <nav id="regua" aria-label="Descer do planeta à mesa" hidden><i></i></nav>
-  <div id="escala" hidden><i></i><span></span></div>
-  <div id="recado" role="status" aria-live="polite"></div>
-  <div id="espera"><div><svg viewBox="0 0 120 60"><path pathLength="1" d="M2 52 26 20l12 14 20-28 22 30 9-11 29 27"/></svg><p id="esperaTxt">Preparando as tintas</p></div></div>
-</main>
+  <div id="modo" hidden role="radiogroup" aria-label="Forma do mundo">
+    <button role="radio" data-m="0" aria-checked="true"><svg viewBox="0 0 32 32"><path d="M4 8.5 12 6l8 3 8-2.5v17L20 26l-8-3-8 2.5zM12 6v17M20 9v17"/></svg><span>Plano</span></button>
+    <button role="radio" data-m="1" aria-checked="false"><svg viewBox="0 0 32 32"><circle cx="16" cy="14.500" r="9.500"/><path d="M8.500 9c3-.5 3.500 2 6 1.500s2-3 1-5M8 18c3-1 5 0 5.500 2s1 2.500.5 3.700M24.800 11c-2.500-.5-4.800 1-4.300 3s3 1.500 3.500 4M16 27v2.500M11.500 29.500h9"/></svg><span>Globo</span></button>
+  </div>
+  <div id="barra" role="toolbar" aria-label="Desfazer e zoom">
+    <button id="desfaz" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled><svg><use href="#i-desfaz"/></svg></button>
+    <button id="refaz" title="Refazer (Ctrl+Y)" aria-label="Refazer" disabled><svg><use href="#i-refaz"/></svg></button>
+    <i></i>
+    <button id="menos" title="Afastar" aria-label="Afastar"><svg><use href="#i-menos"/></svg></button>
+    <button id="mais" title="Aproximar" aria-label="Aproximar"><svg><use href="#i-mais"/></svg></button>
+    <button id="inteiro" title="Ver o mapa inteiro (0)" aria-label="Ver o mapa inteiro"><svg><use href="#i-inteiro"/></svg></button>
+  </div>
+</div>
 
 <aside id="painel" aria-label="Ferramentas">
   <header><h1>Mapas de RPG</h1><p id="frase"></p></header>
@@ -77,7 +81,7 @@
       <div id="cxTam"><h2>Tamanho e detalhes</h2>
       <div id="tamanhos" class="trio" role="radiogroup" aria-label="Tamanho"></div>
       <div id="ajustes"></div></div>
-      <div class="fixo"><button id="gerar" class="forte"><svg><use href="#i-dado"/></svg><span>Gerar outro mapa</span></button></div>
+      <div class="fixo"><button id="gerar" class="forte"><svg><use href="#i-dado"/></svg><span>Gerar outro mapa</span></button><button id="ajusta" title="Mais ajustes" aria-label="Mais ajustes" aria-expanded="false"><svg><use href="#i-ajusta"/></svg></button></div>
       <label class="campo" for="semente"><span>Semente</span><input id="semente" autocomplete="off" spellcheck="false" maxlength="40"><button id="usarSemente" title="Gerar com esta semente">Usar</button></label>
       <p class="nota">A mesma semente, com os mesmos ajustes, refaz o mesmo mapa.</p>
       <button id="vazio" class="fraco">Começar com um mapa vazio</button>
@@ -122,6 +126,7 @@
       <input type="file" id="arquivo" accept=".mapa,.json,application/json" hidden>
     </section>
   </div>
+  <button id="puxa" title="Recolher o painel (P)" aria-label="Recolher o painel" aria-expanded="true" aria-controls="corpo"><svg><use href="#i-recolhe"/></svg></button>
 </aside>
 <div id="icones" hidden></div>
 <script src="js/base.js"></script><script src="js/temas.js"></script><script src="js/climas.js"></script><script src="js/texturas.js"></script><script src="js/pesos-erosao.js"></script><script src="js/erosao-wasm.js"></script><script src="js/erosao.js"></script><script src="js/motor.js"></script><script src="js/leve.js"></script><script src="js/mapa.js"></script><script src="js/pinceis.js"></script><script src="js/emendas.js"></script><script src="js/geradores.js"></script><script src="js/lugares.js"></script><script src="js/reino.js"></script><script src="js/navios.js"></script><script src="js/capitais.js"></script><script src="js/regioes.js"></script><script src="js/obreiro.js"></script><script src="js/predios.js"></script><script src="js/mudar.js"></script><script src="js/genese.js"></script><script src="js/mesa.js"></script><script src="js/previa.js"></script><script src="js/mundo.js"></script><script src="js/icones.js"></script><script src="js/inclinado.js"></script><script src="js/vista.js"></script><script src="js/nevoa.js"></script><script src="js/seres.js"></script><script src="js/portais.js"></script><script src="js/comercio.js"></script><script src="js/ficha-lugar.js"></script><script src="js/andares.js"></script><script src="js/exporta.js"></script><script src="js/interface.js"></script>

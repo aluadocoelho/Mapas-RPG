@@ -1,0 +1,156 @@
+/* A bancada em volta do mapa: trilho e painel, a faixa de botões e, no celular, a folha que se puxa. Nada disso fica por cima do desenho. */
+body{display:grid;grid-template-columns:var(--lamina) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;--trilho:70px;--lamina:380px;transition:background-color .35s,color .35s,grid-template-columns .32s ease}
+body.recolhido{--lamina:var(--trilho)}
+#palco{grid-column:2;grid-row:1}
+#faixa{container-type:inline-size;grid-column:2;grid-row:2;position:relative;z-index:1;display:flex;align-items:stretch;min-width:0;height:48px;padding:0 6px;background:var(--fundo);border-top:1px solid var(--linha);transition:background-color .35s,border-color .35s,opacity .3s}
+body:has(#espera:not(.fim)) #faixa{opacity:.4;pointer-events:none}
+
+/* ---------- faixa: como se vê o mapa, à esquerda; desfazer e zoom, à direita */
+#olhar,#modo,#telhado{display:flex;position:relative}
+#modo::before,#telhado::before{content:"";width:1px;margin:12px 6px;background:var(--linha)}
+.chave2{display:flex}
+.chave2 button,#modo button,#telhado button{display:flex;align-items:center;gap:.45rem;padding:0 .65rem;color:var(--calmo);white-space:nowrap;transition:color .2s}
+.chave2 svg{width:44px;height:25px;stroke-width:2.1;overflow:visible}
+#modo svg{width:25px;height:25px;stroke-width:1.5}
+#telhado svg{width:23px;height:23px;stroke-width:1.4}
+#faixa button:hover:enabled:not([aria-checked=true],[aria-pressed=true]){color:var(--texto)}
+#faixa [aria-checked=true],#muros[aria-pressed=true]{color:var(--cor)}
+#faixa button:disabled{opacity:.3;cursor:default}
+#olhar .folha{fill:transparent;transition:fill .25s}
+.chave2 [aria-checked=true] .folha,#norte .folha{fill:color-mix(in srgb,var(--cor) 26%,transparent)}
+#olhar .mais{display:grid;grid-template-columns:0fr;opacity:0;visibility:hidden;transition:grid-template-columns .32s ease,opacity .25s,visibility .32s}
+#olhar .mais>div{overflow:hidden;min-width:0;display:flex;align-items:center}
+#olhar.aberto .mais{grid-template-columns:1fr;opacity:1;visibility:visible}
+#olhar .mais button{flex:none;width:38px;height:44px;display:grid;place-items:center;color:var(--calmo);transition:color .2s}
+#olhar .mais input{flex:none;width:96px;margin:0 12px 0 8px}
+#barra{display:flex;align-items:center;margin-left:auto}
+#barra button{width:42px;height:46px;display:grid;place-items:center;transition:color .2s,opacity .2s}
+#barra i{width:1px;height:22px;margin:0 6px;background:var(--linha)}
+/* a faixa se mede sozinha: primeiro somem os nomes, depois os botões de girar sobem para cima do mapa */
+@container (max-width:1000px){#olhar.aberto .chave2 span,#olhar.aberto~* span{display:none}}
+@container (max-width:620px){#faixa span{display:none}}
+@container (max-width:740px){
+  #olhar .mais{position:absolute;left:4px;bottom:calc(100% + 9px);display:block;transform:translateY(6px);background:var(--fundo);border:1px solid var(--linha);border-radius:var(--raio);transition:opacity .25s,transform .25s,visibility .25s}
+  #olhar.aberto .mais{transform:none}
+  #olhar .mais button{width:44px;height:46px}
+  #olhar .mais input{width:104px;margin:0 16px 0 8px}
+}
+
+/* ---------- o que mora em cima do mapa */
+#rumo{position:absolute;left:14px;top:14px;max-width:calc(100% - 28px);background:var(--fundo);border:1px solid var(--linha);border-radius:var(--raio);transition:background-color .35s,border-color .35s}
+#onde{padding:.36rem .9rem .4rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#onde:empty{display:none}
+
+/* ---------- trilho e painel */
+#painel{grid-column:1;grid-row:1/3;display:grid;grid-template-columns:var(--trilho) calc(380px - var(--trilho));grid-template-rows:auto minmax(0,1fr) auto;min-width:0;min-height:0;overflow:hidden;background:var(--fundo);border-right:1px solid var(--linha);transition:background-color .35s,border-color .35s;z-index:2}
+#abas{grid-column:1;grid-row:1/3;display:flex;flex-direction:column;border-right:1px solid var(--linha);padding-top:8px}
+#abas button{position:relative;min-height:62px;display:grid;align-content:center;justify-items:center;gap:.22rem;color:var(--calmo);font-size:.9rem;transition:color .2s}
+#abas svg{width:1.55rem;height:1.55rem}
+#abas button:hover{color:var(--texto)}
+#abas button[aria-selected=true]{color:var(--cor)}
+#abas button::after{content:"";position:absolute;right:-5px;top:50%;width:9px;height:9px;background:var(--cor);transform:translateY(-50%) rotate(45deg) scale(0);transition:transform .25s;z-index:1}
+#abas button[aria-selected=true]::after{transform:translateY(-50%) rotate(45deg) scale(1)}
+.recolhido #abas button::after{transform:translateY(-50%) rotate(45deg) scale(0)}
+#puxa{grid-column:1;grid-row:3;height:48px;display:grid;place-items:center;color:var(--calmo);border-right:1px solid var(--linha);transition:color .2s}
+#puxa:hover{color:var(--texto)}
+#puxa svg{transition:transform .32s ease}
+.recolhido #puxa svg{transform:rotate(180deg)}
+header{grid-column:2;grid-row:1;padding:16px 18px 8px;display:flex;flex-direction:column;gap:.1rem}
+h1{font:var(--peso-t) 1.75rem/1.1 var(--titulo);letter-spacing:var(--esp-t)}
+#frase{color:var(--calmo);font-size:.98rem}
+h2{font:var(--peso-t) var(--tam-t)/1.15 var(--titulo);letter-spacing:var(--esp-t);margin:1.25rem 0 .55rem;text-wrap:balance}
+section>h2:first-child{margin-top:.2rem}
+#corpo{grid-column:2;grid-row:2/4;overflow-y:auto;padding:10px 18px 26px;scrollbar-width:thin;scrollbar-color:var(--linha) transparent;transition:opacity .22s}
+header{transition:opacity .22s}
+.recolhido #corpo,.recolhido header{opacity:0;pointer-events:none}
+
+/* ---------- gerar */
+#cenarios{display:grid;grid-template-columns:repeat(4,1fr);margin:0 -6px}
+#cenarios button{display:grid;justify-items:center;gap:.3rem;padding:.35rem 0;color:var(--calmo);font-size:.92rem;transition:color .2s}
+#cenarios i{display:grid;place-items:center;width:54px;height:54px;border-radius:50%;border:1px solid var(--linha);transition:border-color .25s,background-color .25s,color .25s}
+#cenarios svg{width:30px;height:30px;stroke-width:1.2}
+#cenarios button:hover{color:var(--texto)}
+#cenarios [aria-checked=true]{color:var(--texto)}
+#cenarios [aria-checked=true] i{background:var(--cor);border-color:var(--cor);color:var(--sobre)}
+#tipos{grid-template-columns:repeat(3,1fr);gap:2px;margin:0 -6px}
+#tipos button{display:grid;grid-template-rows:auto 1fr;justify-items:center;align-items:center;gap:.2rem;min-height:66px;padding:.5rem .2rem .4rem;border-color:transparent;text-align:center}
+#tipos button:hover:not([aria-checked=true]){border-color:var(--linha)}
+#tipos svg{width:1.7rem;height:1.7rem;stroke-width:1.3;color:var(--calmo);transition:color .2s}
+#tipos b{font-size:.97rem;font-weight:500;line-height:1.05}
+#tipos [aria-checked=true] b{font-weight:700}
+#tipos [aria-checked=true] svg{color:inherit}
+
+#ajusta{display:none}
+/* ---------- celular em pé: mapa, faixa, alça, folha e abas, nesta ordem */
+@media (max-width:820px) and (orientation:portrait),(max-width:500px){
+  body,body.recolhido{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto auto}
+  #palco{grid-column:1;grid-row:1}
+  #faixa{grid-column:1;grid-row:2;height:50px;padding:0 4px}
+  #painel{grid-column:1;grid-row:3;display:flex;flex-direction:column-reverse;border-right:0;padding-bottom:env(safe-area-inset-bottom);overflow:visible;--folha:204px}
+  header{display:none}
+  #abas{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border-right:0;border-top:1px solid var(--linha);padding:0}
+  #abas button{min-height:52px;gap:.1rem;font-size:.86rem}
+  #abas svg{width:1.4rem;height:1.4rem}
+  #abas button::after{right:auto;left:50%;top:-5px;transform:translateX(-50%) rotate(45deg) scale(0)}
+  #abas button[aria-selected=true]::after{transform:translateX(-50%) rotate(45deg) scale(1)}
+  .recolhido #abas button::after{transform:translateX(-50%) rotate(45deg) scale(0)}
+  #puxa{order:3;position:relative;width:100%;height:18px;border:0;border-top:1px solid var(--linha);touch-action:none;cursor:grab}
+  #puxa::before{content:"";position:absolute;inset:-6px 0 -8px;z-index:1}
+  #puxa::after{content:"";width:38px;height:3px;border-radius:2px;background:var(--calmo);opacity:.7}
+  #puxa svg{display:none}
+  #corpo{order:2;height:var(--folha);padding:2px 16px 14px;overscroll-behavior:contain;transition:height .3s ease,padding .3s ease,opacity .22s}
+  .recolhido #corpo{height:0;padding-block:0;overflow:hidden}
+  .puxando #corpo{transition:none}
+  h2{margin-top:1rem}
+
+  /* na faixa, desenho em cima e nome embaixo: cabe tudo no polegar */
+  #faixa span{display:block!important;font-size:.74rem;line-height:1}
+  .chave2 button,#modo button,#telhado button{flex-direction:column;justify-content:center;gap:.22rem;padding:0 .3rem;min-width:46px}
+  .chave2 svg{width:38px;height:22px}#modo svg,#telhado svg{width:22px;height:22px}
+  #modo::before,#telhado::before,#barra i{margin:13px 2px}
+  body[data-vista=mesa] #modo{display:none}
+  #menos,#mais{display:none!important}
+  #barra button{width:40px}
+
+  #rumo{left:10px;top:calc(10px + env(safe-area-inset-top));max-width:calc(100% - 20px)}
+  #onde{padding:.24rem .7rem .28rem}
+  #regua{right:10px;top:46%;width:38px}
+  #regua button{padding:0;font-size:0;min-height:34px;width:36px}
+  #regua i{right:18px;top:20px;bottom:20px}
+  #escala{right:10px;bottom:10px;padding:.2rem .6rem .25rem;font-size:.92rem}
+  #recado{bottom:14px}
+
+  [data-tela=gerar]:not([hidden]){display:flex;flex-direction:column}
+  [data-tela=gerar]>*{order:3}
+  [data-tela=gerar]>h2{display:none}
+  #cenarios{order:0;margin:0}
+  #cenarios{display:flex;justify-content:space-between}
+  #cenarios button{display:flex;align-items:center;gap:.3rem;min-height:46px;padding:0;font-size:.94rem}
+  #cenarios i{width:auto;height:auto;border:0;background:none!important}
+  #cenarios svg{width:25px;height:25px}
+  #cenarios [aria-checked=true],#cenarios [aria-checked=true] i{color:var(--cor)}
+  #tipos{order:1;display:flex;overflow-x:auto;scrollbar-width:none;margin:2px -16px 8px;padding:0 14px;mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 26px),transparent)}
+  #tipos::-webkit-scrollbar{display:none}
+  #tipos button{flex:0 0 74px;min-height:72px;border:0}
+  .fixo{order:2;position:static;margin:0;padding:0;background:none;display:flex;gap:8px}
+  #ajusta{display:grid;place-items:center;flex:none;width:50px;border:1px solid var(--linha);border-radius:var(--raio);transition:color .2s,border-color .2s}
+  .folhaAlta #ajusta{color:var(--cor);border-color:var(--cor)}
+  [data-tela=gerar] .forte{min-height:48px}
+  #tipoDica{margin-top:1.3rem}
+
+  .grade4{display:flex;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:0 12px;gap:2px;mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 26px),transparent)}
+  .grade4::-webkit-scrollbar{display:none}
+  .grade4 button{flex:0 0 66px}
+  #opcoes{margin-top:8px;padding-top:8px}
+  .lugares{grid-template-columns:repeat(3,1fr)}
+  .lugares button{padding:.55rem .5rem;text-align:center}.lugares small{display:none}.lugares b{font-size:.98rem;line-height:1.12}
+  .catalogo{grid-template-columns:repeat(auto-fill,minmax(72px,1fr))}
+  .tintas{display:flex;overflow-x:auto;scrollbar-width:none;padding:4px 2px}.tintas button{flex:0 0 66px}
+}
+@media (max-width:350px){#cenarios svg{display:none!important}#faixa span{display:none!important}.chave2 button,#modo button,#telhado button{min-width:40px}#barra button{width:36px}}
+/* celular deitado: o trilho encolhe e o painel fica ao lado */
+@media (max-height:480px) and (min-width:501px){
+  body{--trilho:52px;--lamina:320px}#painel{grid-template-columns:var(--trilho) calc(320px - var(--trilho))}
+  header,#abas span{display:none}#abas{padding-top:0}#abas button{min-height:44px;flex:1 1 0}#puxa{height:40px}#faixa{height:44px}
+  #menos,#mais{display:none!important}.chave2 button,#telhado button,#modo button{padding:0 .4rem}#barra button{width:38px}
+}

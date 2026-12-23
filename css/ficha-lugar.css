@@ -13,5 +13,5 @@
 #fichaLugar dd{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--cor)}
 #fichaLugar .x{position:absolute;top:4px;right:4px;width:42px;height:42px;display:grid;place-items:center;color:var(--calmo);transition:color .2s}
 #fichaLugar .x:hover{color:var(--texto)}
-@media (max-width:820px){#fichaLugar{left:8px;right:8px;bottom:8px;width:auto;max-height:62%}}
+@media (max-width:820px) and (orientation:portrait),(max-width:500px){#fichaLugar{left:8px;right:8px;bottom:8px;width:auto;max-height:62%}}
 @media (prefers-reduced-motion:reduce){#fichaLugar{transition:none}}

@@ -25,7 +25,7 @@ Pelo endereço acima ou, com a pasta baixada, com dois cliques em `index.html`. 
 5. **Clima:** hora do dia, névoa, chuva (ou neve e cinza, conforme o ambiente) e grade (quadrada, hexagonal ou nenhuma). Em *Desempenho*, escolha entre automático, leve e completo.
 6. **Guardar:** baixe a imagem leve (WebP), sem perda (PNG) ou um vídeo curto que se repete (WebM), com o peso à vista antes de baixar; guarde no navegador ou salve o arquivo `.mapa`, que continua editável em outro aparelho.
 
-No celular, um dedo pinta e dois dedos passeiam e aproximam. No teclado: `Ctrl+Z` desfaz, `Ctrl+Y` refaz.
+No celular, um dedo pinta e dois dedos passeiam e aproximam. No teclado: `Ctrl+Z` desfaz, `Ctrl+Y` refaz e `P` recolhe o painel. No celular, a alça acima das abas fecha, abre ou estica o painel.
 
 ## O que tem por dentro
 
