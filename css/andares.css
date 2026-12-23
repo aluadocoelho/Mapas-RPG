@@ -1,0 +1,47 @@
+/* Andares: um prumo fino à esquerda, com uma marca por piso e a linha do chão */
+#antigo{transition:opacity .38s ease,transform .38s ease;transform-origin:50% 50%}
+#andares{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;max-height:calc(100% - 200px);background:var(--fundo);border:1px solid var(--linha);border-radius:var(--raio);transition:background-color .35s,border-color .35s}
+#pisos{overflow-y:auto;scrollbar-width:none;padding:6px 0;position:relative}
+#pisos::before{content:"";position:absolute;left:19px;top:14px;bottom:14px;width:1px;background:var(--linha)}
+#andares .piso{position:relative;display:flex;align-items:center;min-height:30px}
+#andares .solo{padding-bottom:6px;margin-bottom:6px}
+#andares .solo::after{content:"";position:absolute;left:8px;right:12px;bottom:-1px;height:1px;background:var(--calmo)}
+#andares .piso>button:not(.tira){display:flex;align-items:center;gap:11px;flex:1;min-height:30px;padding:0 16px 0 14px;text-align:left;color:var(--calmo);transition:color .2s}
+#andares .piso>button:hover{color:var(--texto)}
+#andares .piso i{position:relative;flex:none;width:11px;height:11px;display:grid;place-items:center}
+#andares .piso i::before{content:"";width:7px;height:1px;background:currentColor;box-shadow:0 0 0 3px var(--fundo);transition:width .25s,height .25s,transform .25s}
+#andares [aria-checked=true]{color:var(--cor)!important;font-weight:700}
+#andares [aria-checked=true] i::before{width:8px;height:8px;transform:rotate(45deg)}
+#andares .piso b{display:none}
+#andares .piso span{white-space:nowrap;max-width:168px;overflow:hidden;text-overflow:ellipsis}
+#andares .piso input{width:132px;margin:0 2px 0 34px;padding:.2rem .1rem;background:none;border:0;border-bottom:1px solid var(--cor);outline:0}
+#andares .tira{width:32px;height:30px;display:grid;place-items:center;color:var(--calmo);transition:color .2s}
+#andares .tira:hover{color:var(--perigo)}
+#andares .tira svg{width:1.15rem;height:1.15rem}
+#andares .novo{display:none;height:28px;place-items:center;color:var(--calmo);transition:color .2s}
+#andares.pinta .novo{display:grid}
+#andares .novo:hover:enabled{color:var(--cor)}
+#andares .novo:disabled{opacity:.3}
+#andares .novo svg{width:1.05rem;height:1.05rem}
+#telhado{position:absolute;left:14px;top:14px;display:flex;gap:16px;height:36px;padding:0 14px;align-items:center;background:var(--fundo);border:1px solid var(--linha);border-radius:var(--raio);transition:background-color .35s,border-color .35s}
+body[data-vista=mesa] #telhado{top:62px}
+#telhado[hidden]{display:none}
+#andares:not([hidden]),#telhado:not([hidden]){animation:chega .28s ease}
+@keyframes chega{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#andares,#telhado{animation:none!important}}
+#telhado button{height:34px;color:var(--calmo);transition:color .2s}
+#telhado button:hover{color:var(--texto)}
+#telhado [aria-checked=true]{color:var(--cor)!important;font-weight:700}
+@media (max-width:820px){
+  #telhado{left:10px;top:calc(66px + env(safe-area-inset-top));height:44px;padding:0 12px;gap:12px}
+  body[data-vista=mesa] #telhado{top:calc(118px + env(safe-area-inset-top))}
+  #telhado button{height:42px}
+  #andares{left:10px;max-height:calc(100% - 150px)}
+  #pisos::before{display:none}
+  #andares .piso,#andares .piso>button:not(.tira){min-height:36px}
+  #andares .piso>button:not(.tira){padding:0;width:42px;justify-content:center}
+  #andares .piso i,#andares .piso span{display:none}
+  #andares .piso b{display:block;font-weight:500}
+  #andares .piso input{width:116px;margin-left:10px}
+  #andares .novo{height:34px}
+}

@@ -1,0 +1,74 @@
+/* Aba Fichas: acervo, ficha escolhida, pontos de teleporte e a pergunta de atravessar. */
+#abas button{min-width:0}
+[data-tela=fichas] .grupos{gap:0;justify-content:space-between;flex-wrap:nowrap;font-size:.95rem;margin-right:-6px}
+.acervo{max-height:356px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--linha) transparent;margin-right:-12px;padding-right:6px}
+.acervo button,.pontos button{padding:3px 0 6px;user-select:none;-webkit-user-select:none}
+.acervo canvas{width:64px;height:64px;transition:transform .22s ease;pointer-events:none}
+.acervo button:hover canvas{transform:translateY(-2px) scale(1.04)}
+.pontos canvas{width:58px;height:58px;transition:transform .22s ease}
+.comicone{display:flex;align-items:center;justify-content:center;gap:.55rem}
+.comicone svg{width:1.25rem;height:1.25rem}
+#corpo .volta{display:flex;align-items:center;gap:.35rem;color:var(--calmo);min-height:36px;margin:-6px 0 4px -6px;padding-right:.6rem;transition:color .2s}
+#corpo .volta:hover{color:var(--cor)}
+#corpo .volta svg{width:1.15rem;height:1.15rem}
+.retrato{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;margin-bottom:.9rem}
+.retrato canvas{margin:-6px -4px -6px -8px}
+.retrato input{width:100%;min-width:0;background:none;border:0;border-bottom:1px solid var(--linha);outline:0;height:40px;font:var(--peso-t) 1.35rem/1.1 var(--titulo);transition:border-color .2s}
+.retrato input:focus{border-color:var(--cor)}
+.ligas{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:.2rem}
+.ligas button{color:var(--cor);padding:.35rem 0;text-underline-offset:3px}
+.ligas button:hover{text-decoration:underline}
+[data-tela=fichas] .trio button{padding:.48rem .1rem}
+[data-tela=fichas] .dupla+.chave{margin-top:.6rem}
+[data-tela=fichas] .mesa{margin:0 0 .7rem}
+[data-tela=fichas] .trio+.grade4{margin-top:.6rem}
+.lados button{display:flex;align-items:center;justify-content:center;gap:.4rem}
+.lados .aro{width:1.05rem;height:1.05rem;fill:var(--l);stroke:var(--fundo);stroke-width:.14}
+.vida{display:grid;grid-template-columns:1fr 38px 58px auto 58px 38px;align-items:center;gap:6px;margin:.9rem 0 .3rem;color:var(--calmo)}
+.vida input{width:100%;height:38px;text-align:center;background:none;border:0;border-bottom:1px solid var(--linha);outline:0;color:var(--texto);font-weight:700;font-size:1.1rem;font-variant-numeric:tabular-nums;-moz-appearance:textfield;appearance:textfield;transition:border-color .2s}
+.vida input::-webkit-inner-spin-button{display:none}
+.vida input::placeholder{color:var(--calmo);opacity:.6;font-weight:400}
+.vida input:focus{border-color:var(--cor)}
+.vida button{height:38px;font-size:1.35rem;line-height:1;color:var(--texto);transition:color .2s}
+.vida button:hover{color:var(--cor)}
+.marcas{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin:0 -8px}
+.marcas button{display:grid;justify-items:center;gap:.2rem;padding:.4rem 0 .35rem;font-size:.84rem;line-height:1.1;color:var(--calmo);transition:color .2s}
+.marcas svg{width:34px;height:34px;padding:6px;border-radius:50%;stroke-width:2;transition:background-color .2s,color .2s}
+.marcas button:hover{color:var(--texto)}
+.marcas [aria-pressed=true]{color:var(--texto);font-weight:700}
+.marcas [aria-pressed=true] svg{background:#17110c;color:var(--m);box-shadow:0 0 0 1.5px var(--m)}
+[data-tela=fichas] textarea{width:100%;font:inherit;color:inherit;background:none;border:1px solid var(--linha);border-radius:var(--raio);padding:.5rem .7rem;resize:vertical;min-height:62px;outline:0;transition:border-color .2s}
+[data-tela=fichas] textarea:focus{border-color:var(--cor)}
+[data-tela=fichas] textarea::placeholder{color:var(--calmo);opacity:.65}
+.cores{display:flex;justify-content:space-between;margin:.2rem 0 .5rem}
+.cores button{padding:4px 0}
+.cores i{display:block;width:22px;height:22px;border-radius:50%;border:1px solid var(--linha);outline:2px solid transparent;outline-offset:2px;transition:outline-color .2s}
+.cores [aria-checked=true] i{outline-color:var(--cor)}
+[data-tela=fichas] .duas{grid-template-columns:1fr 1fr}
+[data-tela=fichas] .fraco{margin-top:.5rem}
+.elenco button{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:10px;width:100%;min-height:46px;text-align:left;border-bottom:1px solid var(--linha);transition:color .2s}
+.elenco button:last-child{border-bottom:0}
+.elenco button:hover{color:var(--cor)}
+.elenco b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.elenco small{color:var(--calmo);font-size:.92rem;font-variant-numeric:tabular-nums}
+.elenco .oculta canvas{opacity:.5}
+.emvoo{position:fixed;left:0;top:0;z-index:9;pointer-events:none;transition:opacity .15s;filter:drop-shadow(0 8px 8px rgba(0,0,0,.4))}
+
+#travessia{position:absolute;display:flex;align-items:stretch;background:var(--fundo);border:1px solid var(--linha);border-radius:var(--raio);transform:translate(-50%,8px);opacity:0;visibility:hidden;transition:opacity .22s,transform .22s,visibility .22s;max-width:min(92%,380px)}
+#travessia.on{opacity:1;visibility:visible;transform:translate(-50%,0)}
+#travessia .sim{padding:.55rem .4rem .6rem .95rem;font-weight:700;color:var(--cor);text-align:left;min-height:42px}
+#travessia .sim:hover{text-decoration:underline;text-underline-offset:3px}
+#travessia .nao{width:40px;display:grid;place-items:center;color:var(--calmo);transition:color .2s}
+#travessia .nao:hover{color:var(--texto)}
+#travessia .nao svg{width:1rem;height:1rem}
+
+@media (max-width:820px){
+  /* no celular o acervo corre de lado: puxar para cima tira a ficha e leva ao mapa */
+  .acervo{display:flex;overflow-x:auto;overflow-y:hidden;max-height:none;margin:0 -16px;padding:0 12px;scrollbar-width:none;touch-action:pan-x}
+  .acervo::-webkit-scrollbar{display:none}
+  .acervo button{flex:0 0 78px;touch-action:pan-x}
+  .marcas{grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}
+  .cores i{width:28px;height:28px}
+  .vida button,.vida input{height:44px}
+  #travessia .sim,#travessia .nao{min-height:46px}
+}
