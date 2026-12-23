@@ -1,5 +1,7 @@
 /* Base: sorteio com semente, ruído e utilidades. Tudo vive em window.M. */
 // M.parte guarda cada módulo de geração, para o trabalhador poder carregar os mesmos (js/obreiro.js)
+// Safari antigo não tem OffscreenCanvas: na página, um canvas comum faz o mesmo papel
+if (typeof OffscreenCanvas === 'undefined' && typeof document !== 'undefined') window.OffscreenCanvas = function (l, a) { const c = document.createElement('canvas'); c.width = l; c.height = a; return c; };
 window.M = { fontes: [], parte: f => { M.fontes.push(f); f(M); } };
 M.parte(function (M) {
   'use strict';

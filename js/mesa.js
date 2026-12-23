@@ -4,7 +4,7 @@
   'use strict';
   const Q = M.POR_Q, C4 = M.POR_C, W = 1 << 18, LQ = 16, NQ = W / LQ, NA = LQ * Q, N = NA * NA, NC = LQ * C4, JAN = 64, lim = M.lim, volta = x => ((x % W) + W) % W, perto = d => d - Math.round(d / W) * W;
   M.MUNDO_LADO = W;
-  M.novoMundo = o => ({ id: o.id || 'w' + Date.now().toString(36) + (Math.random() * 1e6 | 0).toString(36), cenario: o.cenario, semente: String(o.semente), sem: (M.semente(o.semente) & 0x7fffffff) || 7, nome: o.nome || '', luz: { hora: M.TEMAS[o.cenario].luz.hora, nevoa: 0, chuva: 0 }, cam: null, nomes: [], lugares: [], seres: [], portais: [], dentros: [], vistos: {}, tetos: {}, quadras: new Map(), v: 0 });
+  M.novoMundo = o => ({ id: o.id || 'w' + Date.now().toString(36) + (Math.random() * 1e6 | 0).toString(36), cenario: o.cenario, semente: String(o.semente), sem: (M.semente(o.semente) & 0x7fffffff) || 7, nome: o.nome || '', luz: { hora: M.TEMAS[o.cenario].luz.hora, nevoa: 0, chuva: 0 }, cam: null, nomes: [], lugares: [], seres: [], portais: [], dentros: [], vistos: {}, tetos: {}, quadras: new Map(), v: 0, ger: 0, antigas: [] });
 
   // ---------- compactar: canais separados e só as diferenças, como no arquivo de mapa
   const gzip = async (u8, F) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new F('gzip'))).arrayBuffer()), TAM = N * 11 + NC * NC * 4;
@@ -17,17 +17,21 @@
 
   M.Mesa = function (mo, pede, estilo) {
     const eu = { tempos: { cidade: [], junta: [] }, erros: [] }, FOLGA = 4; let doc = null, pac = null, lugares = [], relogio = 0; const cidades = new Map(), plantas = new Map(), ix = new Map(), ALC = 176; let gr = [];
-    eu.abre = (d, l) => { doc = d; pac = mo.pecas(); lugares = l; cidades.clear(); plantas.clear(); ix.clear(); gr = lugares.filter(o => o.g); for (const o of lugares) { if (!o.g && gr.some(c => Math.hypot(perto(c.x - o.x), c.y - o.y) < (c.g > 1 ? 172 : 124))) continue; const R = o.g ? ALC : 32; for (let b = Math.floor((o.y - R) / 128); b <= Math.floor((o.y + R) / 128); b++) for (let a = Math.floor((o.x - R) / 128); a <= Math.floor((o.x + R) / 128); a++) { const c = b * 2048 + (a & 2047), v = ix.get(c) || []; if (!v.includes(o)) v.push(o); ix.set(c, v); } } };
+    eu.abre = (d, l) => { doc = d; pac = mo.pecas(); lugares = l; cidades.clear(); plantas.clear(); ix.clear(); gr = lugares.filter(o => o.g); // cidade que a pessoa já mexeu antes de todas terem castelo continua como estava
+      if (!d.ger) { d.ger = 2; const qs = [...d.quadras.keys()].map(k => [(k % NQ) * LQ + 8, Math.floor(k / NQ) * LQ + 8]), ds = d.dentros.filter(e => e.andares.length).map(e => [e.x, e.y]); d.antigas = qs.length || ds.length ? gr.filter(o => qs.concat(ds).some(q => Math.hypot(perto(q[0] - o.x), q[1] - o.y) < 130)).map(o => o.x + '.' + o.y) : []; }
+      for (const o of lugares) { if (!o.g && gr.some(c => Math.hypot(perto(c.x - o.x), c.y - o.y) < (c.g > 1 ? 172 : 124))) continue; const R = o.g ? ALC : 32; for (let b = Math.floor((o.y - R) / 128); b <= Math.floor((o.y + R) / 128); b++) for (let a = Math.floor((o.x - R) / 128); a <= Math.floor((o.x + R) / 128); a++) { const c = b * 2048 + (a & 2047), v = ix.get(c) || []; if (!v.includes(o)) v.push(o); ix.set(c, v); } } };
     const raioDe = o => o.tipo === 'taverna' ? 13 : o.tipo === 'castelo' ? 25 : o.k === 1 || o.k === 0 ? 20 : 15;
 
     const mapaDe = d => M.mapaDe(doc.cenario, d, pac);
     // cidade grande: a planta (js/capitais.js) sai de uma vez e fica guardada; cada janela recorta o seu pedaço
     eu.planta = function (o) {
       if (plantas.has(o)) { const c = plantas.get(o); plantas.delete(o); plantas.set(o, c); return c; }
-      const d0 = doc, c = (async () => { const t0 = performance.now(), v = await pede({ t: 'arr', o: { x: o.x, y: o.y, g: o.g, k: o.k } }), r = await M.plantaAos({ cen: d0.cenario, sem: M.semente('cidade' + d0.sem + '.' + o.x + '.' + o.y), g: o.g, raio: v.raio, rios: v.rios, vias: v.vias, pac, palacio: o.k === 0 || o.g > 1 || o.tipo === 'castelo' }, () => doc === d0); (eu.tempos.planta = eu.tempos.planta || []).push(performance.now() - t0); return r; })();
+      const d0 = doc, c = (async () => { const t0 = performance.now(), v = await pede({ t: 'arr', o: { x: o.x, y: o.y, g: o.g, k: o.k } }), r = await M.plantaAos({ cen: d0.cenario, sem: M.semente('cidade' + d0.sem + '.' + o.x + '.' + o.y), g: o.g, raio: v.raio, rios: v.rios, vias: v.vias, pac, ...(d0.antigas.includes(o.x + '.' + o.y) ? { palacio: o.k === 0 || o.g > 1 || o.tipo === 'castelo', aperta: false } : { menor: o.k > 0 }) }, () => doc === d0); (eu.tempos.planta = eu.tempos.planta || []).push(performance.now() - t0); return r; })();
       plantas.set(o, c); if (plantas.size > 3) plantas.delete(plantas.keys().next().value); return c;
     };
     eu.grandePerto = (x, y, r) => { let me = null; for (const o of gr) { const d = Math.hypot(perto(o.x - x), o.y - y); if (d < r) { r = d; me = o; } } return me; };
+    // vilas em volta, da mais perto para a mais longe, e o mapa de uma delas
+    eu.vila = o => cidade(o); eu.vilasPerto = (x, y, r) => { const l = new Set(); for (let b = Math.floor((y - r) / 128); b <= Math.floor((y + r) / 128); b++) for (let a = Math.floor((x - r) / 128); a <= Math.floor((x + r) / 128); a++) for (const o of ix.get(b * 2048 + (a & 2047)) || []) if (!o.g) l.add(o); const d = o => Math.hypot(perto(o.x - x), o.y - y); return [...l].filter(o => d(o) < r + 32).sort((a, b) => d(a) - d(b)); }; Object.defineProperty(eu, 'pac', { get: () => pac });
     // quem vem descendo na direção de uma cidade já encontra a planta pronta
     eu.antecipa = (x, y) => { const o = pac && eu.grandePerto(x, y, 240); if (o && !plantas.has(o)) eu.planta(o); };
     // uma cidade nasce pelo caminho do "Expandir", no meio do mundo que já existe em volta
@@ -105,14 +109,14 @@
   // ---------- guardar: o cabeçalho é pequeno; as quadras vão uma a uma
   const b64 = u8 => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = no; f.readAsDataURL(new Blob([u8])); }), de64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
   const P3 = v => +v.toFixed(3), pecasDe = l => l.map(o => [o.p, P3(o.x), P3(o.y), P3(o.g), P3(o.e), o.f ? 1 : 0, ...(o.t ? [o.t] : [])]), paredesDe = l => l.map(w => [P3(w.x1), P3(w.y1), P3(w.x2), P3(w.y2), w.t]), num = v => Number.isFinite(+v) ? +v : 0;
-  M.cabecaMundo = d => ({ formato: 'mundo-rpg', versao: 1, id: d.id, nome: d.nome || '', cenario: d.cenario, semente: d.semente, luz: d.luz, cam: d.cam, nomes: d.nomes, lugares: d.lugares, seres: d.seres, portais: d.portais, ...(d.veu ? { veu: M.veuDisco(d.veu) } : {}), ...(M.dentrosDisco ? M.dentrosDisco(d) : {}) });
+  M.cabecaMundo = d => ({ formato: 'mundo-rpg', versao: 1, id: d.id, nome: d.nome || '', cenario: d.cenario, semente: d.semente, luz: d.luz, cam: d.cam, nomes: d.nomes, lugares: d.lugares, seres: d.seres, portais: d.portais, ger: d.ger, antigas: d.antigas, ...(d.veu ? { veu: M.veuDisco(d.veu) } : {}), ...(M.dentrosDisco ? M.dentrosDisco(d) : {}) });
   // uma quadra pronta para guardar: { k, d (compactada), pecas, paredes, mexe, cor }
   M.quadraDisco = async q => ({ k: q.k, d: await fecha(q), pecas: pecasDe(q.pecas), paredes: paredesDe(q.paredes), mexe: q.mexe, cor: q.cor });
   const quadraDe = r => ({ k: num(r.k), gz: r.d, viva: null, pecas: (r.pecas || []).map(o => ({ p: String(o[0]), x: num(o[1]), y: num(o[2]), g: num(o[3]), e: lim(num(o[4]) || 1, .1, 5), f: !!o[5], ...(o[6] ? { t: +o[6] === 2 ? 2 : 1 } : {}) })), paredes: (r.paredes || []).map(w => ({ x1: num(w[0]), y1: num(w[1]), x2: num(w[2]), y2: num(w[3]), t: num(w[4]) })), mexe: new Uint8Array(r.mexe), cor: new Uint8Array(r.cor), uso: 0, v: 0 });
   M.mundoDe = (j, qs) => {
     if (!j || j.formato !== 'mundo-rpg' || !M.TEMAS[j.cenario]) throw new Error('Esse arquivo não é um mapa daqui.'); const d = M.novoMundo({ cenario: j.cenario, semente: j.semente, nome: String(j.nome || ''), id: j.id && String(j.id) }), l = j.luz || {}, c = j.cam; d.luz = { hora: lim(num(l.hora), 0, 24), nevoa: lim(num(l.nevoa), 0, 1), chuva: lim(num(l.chuva), 0, 1) }; d.cam = c && [c.x, c.y, c.z].every(Number.isFinite) ? { x: volta(c.x), y: lim(c.y, 0, W), z: lim(c.z, 0, 16.3), m: c.m ? 1 : 0 } : null;
     d.nomes = (Array.isArray(j.nomes) ? j.nomes : []).slice(0, 5000).filter(q => q && M.LETRA[q.k]).map(q => ({ k: q.k, t: String(q.t || '').slice(0, 60), x: volta(num(q.x)), y: num(q.y), ...(q.e ? { e: lim(num(q.e), .3, 4) } : {}) })); d.lugares = (Array.isArray(j.lugares) ? j.lugares : []).slice(0, 5000).filter(q => q && q.n).map(q => ({ n: String(q.n).slice(0, 60), tipo: String(q.tipo || 'habitado'), k: 2, x: volta(num(q.x)), y: num(q.y), meu: 1 }));
-    d.seres = M.limpaSeres(j.seres).map(q => ({ ...q, x: volta(q.x) })); d.portais = M.limpaPortais(j.portais).map(q => ({ ...q, x: volta(q.x) })); d.veu = M.limpaVeu(j.veu); if (M.dentrosDe) M.dentrosDe(d, j);
+    d.seres = M.limpaSeres(j.seres).map(q => ({ ...q, x: volta(q.x) })); d.portais = M.limpaPortais(j.portais).map(q => ({ ...q, x: volta(q.x) })); d.veu = M.limpaVeu(j.veu); d.ger = j.ger === 2 ? 2 : 0; d.antigas = d.ger && Array.isArray(j.antigas) ? j.antigas.slice(0, 500).map(String) : []; if (M.dentrosDe) M.dentrosDe(d, j);
     for (const r of qs) { const q = quadraDe(r); if (q.k >= 0 && q.k < NQ * NQ && q.gz && q.mexe.length === 256 && q.cor.length === 1024) d.quadras.set(q.k, q); } return d;
   };
   M.empacotaMundo = async d => { if (M.guardaDentros) await M.guardaDentros(d); const quadras = []; for (const q of d.quadras.values()) { const r = await M.quadraDisco(q); quadras.push({ ...r, d: await b64(r.d), mexe: await b64(r.mexe), cor: await b64(r.cor) }); } return { ...M.cabecaMundo(d), quadras }; };

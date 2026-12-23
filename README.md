@@ -14,7 +14,7 @@ Gerador e editor de mapas de mesa no navegador, com quatro cenários: **D&D**, *
 
 ## Como abrir
 
-Pelo endereço acima ou, com a pasta baixada, com dois cliques em `index.html`. Não precisa instalar nada nem ligar servidor. Precisa de um navegador atual com WebGL2, no computador ou no celular. Foi testado no Chrome, no computador e num Android 14 emulado.
+Pelo endereço acima ou, com a pasta baixada, com dois cliques em `index.html`. Não precisa instalar nada nem ligar servidor. Precisa de um navegador atual com WebGL2, no computador ou no celular. Foi testado no Chrome, no Firefox e no motor do Safari (WebKit), no computador, e no Chrome de um Android 14 emulado. Exportar em vídeo depende do navegador; onde não dá, a opção não aparece.
 
 ## Como usar
 
@@ -62,6 +62,8 @@ python testes/seres.py
 python testes/nevoa.py dentro
 python testes/exporta.py
 python testes/celular.py
+python testes/navegadores.py firefox
+python testes/castelos.py 7
 python testes/portais.py
 python testes/mundo.py lugar --cen cyberpunk
 python testes/inclinado.py mundo

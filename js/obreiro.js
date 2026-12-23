@@ -34,7 +34,7 @@ try{const r=M.OFICIOS[s](P[id],...a),b=new Set(),ve=m=>{if(m)for(const k of['alt
     const aqui = () => M.OFICIOS[s](pac, ...a); if (morto || !pac || !self.Worker) return new Promise(ok => ok(aqui()));
     return new Promise((ok, no) => {
       const k = ++n, falha = () => { try { ok(aqui()); } catch (e) { no(e); } };
-      try { if (!w) abre(); let id = ids.get(pac), junto; if (!id) { ids.set(pac, id = ids.size + 1); junto = { l: pac.l, a: pac.a, d: pac.d, fino: pac.fino, lista: pac.lista }; } espera.set(k, { ok, falha }); w.postMessage({ n: k, s, a, id, pac: junto }); } catch (e) { espera.delete(k); console.warn(e); falha(); }
+      try { if (!w) abre(); let id = ids.get(pac), junto; if (!id) { ids.set(pac, id = ids.size + 1); junto = { l: pac.l, a: pac.a, d: pac.d, fino: pac.fino, lista: pac.lista.map(({ minis, ...q }) => q) /* a miniatura da paleta é um canvas e não viaja */ }; } espera.set(k, { ok, falha }); w.postMessage({ n: k, s, a, id, pac: junto }); } catch (e) { espera.delete(k); console.warn(e); falha(); }
     });
   };
 })(window.M);
