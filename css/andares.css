@@ -3,6 +3,12 @@
 #andares{position:absolute;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;max-height:calc(100% - 130px);background:var(--fundo);border:1px solid var(--linha);border-radius:var(--raio);transition:background-color .35s,border-color .35s}
 #pisos{overflow-y:auto;scrollbar-width:none;padding:6px 0;position:relative}
 #pisos::before{content:"";position:absolute;left:19px;top:14px;bottom:14px;width:1px;background:var(--linha)}
+#puxaAndares{display:none;width:44px;height:44px;place-items:center;color:var(--calmo);transition:color .2s}
+#puxaAndares:hover,#puxaAndares:focus-visible{color:var(--cor)}
+#puxaAndares svg{width:1.4rem;height:1.4rem}
+#andares.dobra:not(.solta) #puxaAndares{display:grid}
+#andares.dobra:not(.solta)>:not(#puxaAndares){display:none}
+#andares.solta{animation:chega .24s ease}
 #andares .piso{position:relative;display:flex;align-items:center;min-height:30px}
 #andares .solo{padding-bottom:6px;margin-bottom:6px}
 #andares .solo::after{content:"";position:absolute;left:8px;right:12px;bottom:-1px;height:1px;background:var(--calmo)}

@@ -1,0 +1,4 @@
+{
+ "dnd": { "acougue": -0.78, "alfaiate": -0.9, "boticario": 0.82, "casa_1": 0.54, "casa_2": 0.57, "casebre_1": 0.36, "casebre_2": -0.64, "livraria": 1.0, "loja_magia": 1.18, "mansao_1": -0.44, "padaria": 1.16, "quartel": -0.4, "sobrado_1": 0.5, "sobrado_2": -0.6, "sobrado_3": 0.48, "sobrado_4": -0.52, "sobrado_5": 0.44, "taverna": -0.22, "cabana_treva": 0.1, "casa_abismo": 1.0, "casa_fungo": -0.15, "casa_lava": 0.42, "casa_treva": -0.5, "torre_podre": 0.2 },
+ "cthulhu": { "casarao_1": 0.9, "casarao_2": 0.1, "casarao_3": 0.56, "casebre_1": 0.05, "casebre_2": 1.2 }
+}

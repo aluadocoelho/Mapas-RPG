@@ -7,6 +7,7 @@
 <meta name="description" content="Gere e pinte mapas de mesa para D&D, Cthulhu, cyberpunk e moderno, direto no navegador.">
 <meta name="theme-color" content="#1c1710">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231c1710' d='M0 0h32v32H0z'/%3E%3Cpath fill='none' stroke='%23e0ad4e' stroke-width='2.2' stroke-linejoin='round' d='M3 25 11 9l5 8 4-6 9 14z'/%3E%3C/svg%3E">
+<script src="js/carga.js"></script><script src="pecas/tamanhos.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700&family=Bricolage+Grotesque:wght@600;700&family=Chakra+Petch:wght@600;700&family=Grenze+Gotisch:wght@500;600&family=IM+Fell+English+SC&display=swap" media="print" onload="this.media='all'">
@@ -15,6 +16,10 @@
 <link rel="stylesheet" href="css/seres.css">
 <link rel="stylesheet" href="css/bancada.css">
 <link rel="stylesheet" href="css/andares.css">
+<link rel="stylesheet" href="css/floresta.css">
+<link rel="stylesheet" href="css/planos.css">
+<link rel="stylesheet" href="css/megalopole.css">
+<link rel="stylesheet" href="css/ajustes.css">
 </head>
 <body>
 <main id="palco" aria-label="Mapa">
@@ -30,7 +35,7 @@
   <nav id="regua" aria-label="Descer do planeta à mesa" hidden><i></i></nav>
   <div id="escala" hidden><i></i><span></span></div>
   <div id="recado" role="status" aria-live="polite"></div>
-  <div id="espera"><div><svg viewBox="0 0 120 60"><path pathLength="1" d="M2 52 26 20l12 14 20-28 22 30 9-11 29 27"/></svg><p id="esperaTxt">Preparando as tintas</p></div></div>
+  <div id="espera"><div><svg viewBox="0 0 360 170" aria-hidden="true"><path pathLength="1" style="--a:0;--b:0.22" d="M4 132C26 128 40 121 58 122c14 .5 20 6 34 5 20-1.500 30-14 52-15 18-.8 26 7 44 7 22 0 32-9 54-8 20 1 30 11 50 12 22 1 38-6 64-4"/><path pathLength="1" style="--a:0.1;--b:0.22" d="M46 122 84 66l13 16 27-44 31 47 10-12 26 37"/><path pathLength="1" style="--a:0.24;--b:0.12" d="M112 57l7 8 6-7 5 9 7-5M77 76l6 5 5-6"/><path pathLength="1" style="--a:0.3;--b:0.24" d="M206 112V76h-3v-6h4v3h4v-3h4v3h4v-3h4v6h-3v12h14V60h-3v-7h5v3.500h4.500V53h5v3.500h4.500V53h5v7h-3v28h13V78h-3v-6h4v3h4v-3h4v3h4v-3h4v6h-3v34"/><path pathLength="1" style="--a:0.46;--b:0.1" d="M239 53V38l12 4.500-12 4.500M234 112v-12c0-7 12-7 12 0v12M237 70v6M243 70v6"/><path pathLength="1" style="--a:0.52;--b:0.16" d="M300 122v-15h22v15M297 108l14-12 14 12M308 122v-8h6v8M330 122v-11h16v11M327.500 112l10.500-9 10.500 9"/><path pathLength="1" style="--a:0.6;--b:0.16" d="M22 129v-9M15 121c0-13 14-13 14 0zM38 125v-8M32 118l6-14 6 14zM282 122v-9M276 114l6-15 6 15z"/><path pathLength="1" style="--a:0.7;--b:0.2" d="M172 120c-10 8 14 12 4 20s-34 8-28 20M190 121c-6 8 16 13 6 22s-24 8-20 17"/><path pathLength="1" style="--a:0.82;--b:0.12" d="M60 150c8-4 16-4 24 0M96 158c7-3 14-3 21 0M226 148c8-4 16-4 24 0M268 157c7-3 14-3 21 0"/><path pathLength="1" style="--a:0.88;--b:0.12" d="M296 40a15 15 0 1 0 14 21 12 12 0 0 1-14-21zM30 48c6-8 16-6 18 0 7-2 11 3 9 7H26c-3-3-1-7 4-7z"/></svg><p id="esperaTxt" role="status">Abrindo o caderno de mapas</p><p id="esperaQuanto"></p></div></div>
 </main>
 
 <div id="faixa" aria-label="Vista e zoom">
@@ -70,6 +75,7 @@
     <button role="tab" data-aba="fichas" aria-selected="false"><svg><use href="#i-fichas"/></svg><span>Fichas</span></button>
     <button role="tab" data-aba="clima" aria-selected="false"><svg><use href="#i-sol"/></svg><span>Clima</span></button>
     <button role="tab" data-aba="guardar" aria-selected="false"><svg><use href="#i-guardar"/></svg><span>Guardar</span></button>
+    <button role="tab" data-aba="ajustes" aria-selected="false"><svg><use href="#i-engrena"/></svg><span>Ajustes</span></button>
   </nav>
   <div id="corpo">
     <section data-tela="gerar">
@@ -77,6 +83,9 @@
       <h2>Que lugar é este?</h2>
       <div id="tipos" class="lugares duas" role="radiogroup" aria-label="Tipo de mapa"></div>
       <p class="nota" id="tipoDica"></p>
+      <div id="cxPlaneta" hidden><h2>Continentes</h2><div id="continentes" class="ambientes" role="radiogroup" aria-label="Quantos continentes"></div>
+      <label class="chave"><input type="checkbox" id="polosGelo"><i></i><span>Continentes de gelo<small>Um em cada polo, além da conta</small></span></label>
+      <p class="nota" id="planetaDica" aria-live="polite"></p></div>
       <div id="cxAmb"><h2>Ambiente</h2><div id="ambientes" class="ambientes" role="radiogroup" aria-label="Ambiente"></div></div>
       <div id="cxTam"><h2>Tamanho e detalhes</h2>
       <div id="tamanhos" class="trio" role="radiogroup" aria-label="Tamanho"></div>
@@ -111,6 +120,7 @@
       <div id="desemp" class="trio" role="radiogroup" aria-label="Desempenho"></div>
       <p class="nota" id="desempTxt"></p>
     </section>
+    <section data-tela="ajustes" hidden></section>
     <section data-tela="guardar" hidden>
       <h2>Exportar</h2>
       <div id="formatos" class="trio" role="radiogroup" aria-label="Formato"></div>
@@ -122,13 +132,15 @@
       <div id="lista"></div>
       <h2>Arquivo do projeto</h2>
       <p class="nota">Leva o mapa para outro aparelho e continua editável.</p>
-      <div class="dupla"><button id="baixar" class="fraco">Salvar arquivo</button><button id="abrir" class="fraco">Abrir arquivo</button></div>
-      <input type="file" id="arquivo" accept=".mapa,.json,application/json" hidden>
+      <div class="dupla"><button id="baixarPacote" class="fraco">Salvar .mundo</button><button id="abrir" class="fraco">Abrir arquivo</button></div>
+      <p class="nota">Também dá para arrastar o arquivo para cá. <button id="baixar" class="elo">Salvar no formato antigo (.mapa)</button></p>
+      <input type="file" id="arquivo" accept=".mundo,.mapa,.json,application/json" hidden>
     </section>
   </div>
   <button id="puxa" title="Recolher o painel (P)" aria-label="Recolher o painel" aria-expanded="true" aria-controls="corpo"><svg><use href="#i-recolhe"/></svg></button>
 </aside>
 <div id="icones" hidden></div>
-<script src="js/base.js"></script><script src="js/temas.js"></script><script src="js/climas.js"></script><script src="js/texturas.js"></script><script src="js/pesos-erosao.js"></script><script src="js/erosao-wasm.js"></script><script src="js/erosao.js"></script><script src="js/motor.js"></script><script src="js/leve.js"></script><script src="js/mapa.js"></script><script src="js/pinceis.js"></script><script src="js/emendas.js"></script><script src="js/geradores.js"></script><script src="js/lugares.js"></script><script src="js/reino.js"></script><script src="js/navios.js"></script><script src="js/capitais.js"></script><script src="js/regioes.js"></script><script src="js/obreiro.js"></script><script src="js/predios.js"></script><script src="js/mudar.js"></script><script src="js/genese.js"></script><script src="js/mesa.js"></script><script src="js/previa.js"></script><script src="js/mundo.js"></script><script src="js/icones.js"></script><script src="js/inclinado.js"></script><script src="js/vista.js"></script><script src="js/nevoa.js"></script><script src="js/seres.js"></script><script src="js/portais.js"></script><script src="js/comercio.js"></script><script src="js/ficha-lugar.js"></script><script src="js/andares.js"></script><script src="js/exporta.js"></script><script src="js/interface.js"></script>
+<script src="js/base.js"></script><script src="js/temas.js"></script><script src="js/terrenos.js"></script><script src="js/climas.js"></script><script src="js/texturas.js"></script><script src="js/materiais.js"></script><script src="js/receitas-mais.js"></script><script src="js/materiais-gl.js"></script><script src="js/pesos-erosao.js"></script><script src="js/erosao-wasm.js"></script><script src="js/erosao.js"></script><script src="js/casas-malha.js"></script><script src="js/casas-formas.js"></script><script src="js/casas.js"></script><script src="js/casas-gl.js"></script><script src="js/casca.js"></script><script src="js/motor.js"></script><script src="js/leve.js"></script><script src="js/mapa.js"></script><script src="js/pinceis.js"></script><script src="js/emendas.js"></script><script src="js/geradores.js"></script><script src="js/lugares.js"></script><script src="js/reino.js"></script><script src="js/megatorre.js"></script><script src="js/castelo-fora.js"></script><script src="js/navios.js"></script><script src="js/capitais.js"></script>
+<script src="js/cidades.js"></script><script src="js/regioes.js"></script><script src="js/campo.js"></script><script src="js/obreiro.js"></script><script src="js/cidade-ilhas.js"></script><script src="js/cidade-montanha.js"></script><script src="js/cidade-floresta.js"></script><script src="js/contorno.js"></script><script src="js/contornos.js"></script><script src="js/dentro-casa.js"></script><script src="js/predios.js"></script><script src="js/mudar.js"></script><script src="js/genese.js"></script><script src="js/mesa.js"></script><script src="js/planos/dnd.js"></script><script src="js/planos/cyberpunk.js"></script><script src="js/planos/cthulhu.js"></script><script src="js/planos/moderno.js"></script><script src="js/planos.js"></script><script src="js/megalopole.js"></script><script src="js/impacto.js"></script><script src="js/megalopole-editor.js"></script><script src="js/universo.js"></script><script src="js/viagem.js"></script><script src="js/previa.js"></script><script src="js/mundo.js"></script><script src="js/icones.js"></script><script src="js/inclinado.js"></script><script src="js/vista.js"></script><script src="js/config.js"></script><script src="js/nevoa.js"></script><script src="js/seres.js"></script><script src="js/portais.js"></script><script src="js/comercio.js"></script><script src="js/ficha-lugar.js"></script><script src="js/andares.js"></script><script src="js/exporta.js"></script><script src="js/planos-nav.js"></script><script src="js/rumo.js"></script><script src="js/pacote.js"></script><script src="js/interface.js"></script>
 </body>
 </html>

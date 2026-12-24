@@ -1,0 +1,18 @@
+/* Grava js/contornos.js: o traço da parede de cada casa que vem de modelo pronto, para o lado de dentro nascer do mesmo tamanho e formato.
+   node oficina/contornos.js             refaz
+   node oficina/contornos.js --confere   só diz se está em dia (sai com 1 se não estiver)
+   Rode depois de mexer nas construções de modelos/. As portas são lidas a olho e moram em oficina/contornos-portas.json: x na frente, em quadrados a partir do meio da peça; quem falta tem a porta no meio. */
+const fs = require('fs'), path = require('path'), vm = require('vm'), zlib = require('zlib'), raiz = path.join(__dirname, '..'); global.window = global; global.self = global; global.matchMedia = () => ({ matches: false });
+const poe = f => vm.runInThisContext(fs.readFileSync(path.join(raiz, f), 'utf8'), f); for (const f of ['base', 'temas', 'climas', 'materiais', 'mapa', 'pinceis', 'emendas', 'geradores', 'lugares', 'contorno', 'predios']) poe('js/' + f + '.js'); const M = global.M;
+const PORTAS = require('./contornos-portas.json');
+exports.modelos = (cen, arq = cen) => {
+  let P; global.MODELOS_PACOTE = (i, p) => { P = p; }; poe('modelos/' + arq + '.js'); const B = zlib.gunzipSync(Buffer.from(P.dados, 'base64')), n = P.nv, ni = P.ni; let o = 0;
+  const le16 = (n, ini, q) => { const r = new Uint16Array(n); for (const p of P.pecas) { let s = 0; for (let i = ini(p), f = i + q(p); i < f; i++) { s = (s + (B[o + i] | B[o + n + i] << 8)) & 65535; r[i] = s; } } o += n * 2; return r; }, cor = () => { const r = new Uint8Array(n); for (const p of P.pecas) { let s = 0; for (let i = p.ov, f = i + p.v; i < f; i++) { s = (s + B[o + i]) & 255; r[i] = s; } } o += n; return r; };
+  const X = [0, 1, 2].map(() => le16(n, p => p.ov, p => p.v)); o += n * 2; const C = [0, 1, 2].map(cor); o += n * 2; const I = le16(ni, p => p.oi, p => p.t * 3);
+  return P.pecas.map(p => ({ p, n: p.t, c: i => { const k = p.ov + I[p.oi + i]; return C.map(c => (c[k] / 255) ** 2 * 255); }, v: i => { const k = p.ov + I[p.oi + i]; return [0, 1, 2].map(j => X[j][k] / 4095 * p.tam[j] + p.min[j]); } }));
+};
+exports.tudo = () => { const R = {}; for (const arq of ['dnd', 'dnd_sombrios', 'cthulhu', 'cyberpunk', 'moderno', 'dnd_floresta', 'dnd_ilhas', 'dnd_montanha', 'moderno_cidade', 'cyberpunk_cidade', 'cthulhu_cidade']) {
+  if (!fs.existsSync(path.join(raiz, 'modelos', arq + '.js'))) continue; const cen = arq.split('_')[0], fam = {}; global.PECAS_PACOTE = (n, o) => { for (const q of o.pecas) fam[q.id] = q; }; poe('pecas/' + arq + '.js');
+  for (const T of exports.modelos(cen, arq)) { const q = fam[T.p.id]; if (!q || !M.tipoDeCasa(cen, q)) continue; const p = T.p, k = M.tracoDaMalha(T, [p.min[0], p.min[1], p.min[0] + p.tam[0], p.min[1] + p.tam[1]]); if (!k) { R[cen + ' ' + p.id] = null; continue; } k.p = (PORTAS[cen] || {})[p.id] || 0; R[cen + ' ' + p.id] = k; } } return R; };
+if (require.main === module) { const R = exports.tudo(), t = '/* Feito por oficina/contornos.js a partir de modelos/. c: a parede vista de cima, em quadrados a partir do meio da peça; h: onde começa o telhado; p: a porta da frente. */\nM.CONTORNOS = {\n' + Object.entries(R).filter(([, v]) => v).map(([k, v]) => JSON.stringify(k) + ':' + JSON.stringify(v)).join(',\n') + '\n};\n', F = path.join(raiz, 'js/contornos.js'), a = fs.existsSync(F) ? fs.readFileSync(F, 'utf8').replace(/\r/g, '') : '';
+  if (a === t) console.log('js/contornos.js em dia'); else if (process.argv.includes('--confere')) { console.log('RUIM: js/contornos.js velho. Rode node oficina/contornos.js'); process.exit(1); } else { fs.writeFileSync(F, t); console.log('js/contornos.js', Object.keys(R).length, 'casas; sem contorno:', Object.keys(R).filter(k => !R[k]).join(', ') || 'nenhuma'); } }

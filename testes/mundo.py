@@ -85,7 +85,12 @@ with sync_playwright() as p:
         g.click('#abas [data-aba=gerar]'); g.click('#tipos [data-v=aberto]'); g.wait_for_timeout(200); pronto(); diz('saiu para um mapa comum', g.evaluate("M.app.vista+!!M.app.mapa.mundo") == 'mapafalse'); foto('comum'); g.click('#desfaz'); g.wait_for_timeout(200); g.wait_for_function("M.app.pronto&&M.app.mapa.mundo", timeout=20000); diz('desfazer volta ao mundo', soma(X, Y) == depois)
         abre('99'); g.wait_for_timeout(200); g.set_input_files('#arquivo', f); g.wait_for_function("M.app.pronto&&M.app.mapa.mundo&&M.app.mapa.mundo.semente==='7'", timeout=20000); diz('arquivo reaberto', soma(X, Y) == depois and g.evaluate("M.app.mapa.mundo.nome") == 'Mundo de prova')
         abre('98'); g.click('#abas [data-aba=guardar]'); g.click('#lista .ab'); g.wait_for_function("M.app.pronto&&M.app.mapa.mundo&&M.app.mapa.mundo.semente==='7'", timeout=20000); diz('guardado reaberto', soma(X, Y) == depois)
-        g.wait_for_timeout(1900); n = g.evaluate("()=>new Promise(ok=>{const r=indexedDB.open('mapas-rpg');r.onsuccess=()=>{const q=r.result.transaction('quadras').objectStore('quadras').getAllKeys();q.onsuccess=()=>ok(q.result.map(k=>k.split('/')[0]))}})"); diz('sem sobra de outros mundos', len(set(n)) == 1 and len(n) == g.evaluate("M.app.mapa.mundo.quadras.size"), [len(n), len(set(n))])
+        chaves = lambda: g.evaluate("()=>new Promise(ok=>{const r=indexedDB.open('mapas-rpg');r.onsuccess=()=>{const q=r.result.transaction('quadras').objectStore('quadras').getAllKeys();q.onsuccess=()=>ok(q.result.map(k=>k.split('/')[0]))}})"); q0 = time.time()
+        while True:  # a gravação é adiada: com a máquina cheia demora mais de 2 s
+            n = chaves(); certo = len(set(n)) == 1 and len(n) == g.evaluate("M.app.mapa.mundo.quadras.size")
+            if certo or time.time() - q0 > 15: break
+            g.wait_for_timeout(200)
+        diz('sem sobra de outros mundos', certo, [len(n), len(set(n)), f'{time.time() - q0:.1f} s'])
 
     if parte == 'passeio':
         X, Y = vila; g.evaluate("()=>{window.Q=[];let u=0;const f=t=>{if(u)Q.push(t-u);u=t;requestAnimationFrame(f)};requestAnimationFrame(f)}"); mem = lambda: g.evaluate("(gc(),performance.memory.usedJSHeapSize/1048576|0)"); voa(X, Y); mesa(); m0 = mem()

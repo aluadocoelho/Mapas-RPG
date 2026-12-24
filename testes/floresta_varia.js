@@ -1,0 +1,10 @@
+// O quanto uma cidade nas copas se parece com outra: sobreposição dos pisos do alto (0 nada, 1 igual), na melhor de 24 voltas e com o palácio no mesmo ponto.
+// node testes/floresta_varia.js [semente do mundo] [quantas]
+const fs = require('fs'), P = require('path'), t = fs.readFileSync(P.join(__dirname, 'floresta_no.js'), 'utf8'), [s, n] = [+process.argv[2] || 7, +process.argv[3] || 8];
+const c0 = t.slice(0, t.indexOf('const seg =')), { todos, pac, M, D, G } = new Function('require', '__dirname', 'process', c0 + ';return { todos, pac, M, D, G };')(require, __dirname, { argv: ['', '', String(s), '1', 'cidade'] });
+const W = 120, marca = (d, g) => { const c = d.confere, v = new Uint8Array(W * W), co = Math.cos(g), si = Math.sin(g); for (const k of c.altoC) { const x = k.x - c.mae.x, y = k.y - c.mae.y, X = x * co - y * si + W / 2, Y = x * si + y * co + W / 2; for (let j = Math.ceil(Y - k.R); j <= Y + k.R; j++) for (let i = Math.ceil(X - k.R); i <= X + k.R; i++) if (i >= 0 && j >= 0 && i < W && j < W && Math.hypot(i - X, j - Y) < k.R) v[j * W + i] = 1; } return v; };
+const iou = (a, b) => { let e = 0, o = 0; for (let k = 0; k < a.length; k++) { e += a[k] & b[k]; o += a[k] | b[k]; } return e / o; };
+const ds = todos.filter(o => o.porte === 'cidade').sort((a, b) => a.k - b.k).slice(0, n).map(o => { const v = G.arredores(o); return M.TERRENOS.floresta.gera({ cen: 'dnd', sem: M.semente('terreno' + D.sem + '.' + o.x + '.' + o.y), x: o.x, y: o.y, k: o.k, porte: o.porte, nome: o.n, rios: v.rios, vias: v.vias, relevo: v.relevo, prova: true }, pac); });
+const v = []; for (let a = 0; a < ds.length; a++) { const A = marca(ds[a], 0); for (let b = a + 1; b < ds.length; b++) { let m = 0; for (let k = 0; k < 24; k++) m = Math.max(m, iou(A, marca(ds[b], k / 24 * Math.PI * 2))); v.push(m); } }
+console.log(`${ds.length} cidades, ${v.length} pares: parecença média ${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(2)}, maior ${Math.max(...v).toFixed(2)}`);
+console.log(ds.map(d => `${d.info.plano}, flor ${d.info.palacio.flor} em ${d.info.palacio.forma} com ${d.info.palacio.torres} torres, ${d.info.casas.length} casas`).join('\n'));

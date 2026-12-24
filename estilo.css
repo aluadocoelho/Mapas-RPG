@@ -23,8 +23,12 @@ svg{width:1.4rem;height:1.4rem;fill:none;stroke:currentColor;stroke-width:1.5;st
 #espera{position:absolute;inset:0;z-index:4;display:grid;place-items:center;background:var(--fundo);transition:opacity .4s,visibility .4s;color:var(--calmo);text-align:center}
 #espera.leve{background:color-mix(in srgb,var(--fundo) 55%,transparent);color:var(--texto)}
 #espera.fim{opacity:0;visibility:hidden}
-#espera svg{width:150px;height:75px;color:var(--cor);margin:0 auto .8rem}
-#espera path{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--p,0));transition:stroke-dashoffset .3s}
+/* a paisagem é desenhada conforme a página carrega: cada traço tem a sua parte do caminho (--a começo, --b tamanho) */
+#espera svg{width:min(400px,84vw);height:auto;color:var(--cor);margin:0 auto 1.1rem;stroke-width:1.35}
+#espera.leve svg{width:210px;margin-bottom:.6rem}
+#espera path{stroke-dasharray:1 1.01;stroke-dashoffset:calc(1 - clamp(0,(var(--p,0) - var(--a))/var(--b),1));transition:stroke-dashoffset .35s ease-out}
+#esperaTxt{font:var(--peso-t) 1.25rem/1.2 var(--titulo);color:var(--texto)}
+#esperaQuanto{min-height:1.4em;margin-top:.3rem;font-size:.95rem;font-variant-numeric:tabular-nums}
 
 /* ---------- vista de cima ou inclinada */
 /* modo leve: névoa da beira e a proposta de ficar na vista de cima */
@@ -57,6 +61,8 @@ section{animation:entra .25s ease}
 .lugares small{color:var(--calmo);font-size:.93rem;transition:color .2s}
 .lugares button:hover{border-color:var(--calmo)}
 .ambientes{display:grid;grid-template-columns:repeat(5,1fr);gap:2px;margin:0 -6px}
+.ambientes.tres{grid-template-columns:repeat(3,1fr);margin-top:.5rem}
+#cxSombrias{margin-bottom:.6rem}
 .ambientes button{display:grid;justify-items:center;gap:.25rem;padding:.35rem 0;color:var(--calmo);font-size:.9rem;transition:color .2s}
 .ambientes i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--linha);transition:background-color .2s,border-color .2s,color .2s}
 .ambientes svg{width:1.6rem;height:1.6rem;stroke-width:1.3}

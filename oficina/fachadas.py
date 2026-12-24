@@ -110,6 +110,57 @@ def tira_corpo(P, de, dims):
         v = P.blocos[k]["v"]; t = np.sort(np.ptp(v, 0)[:2]); z = v[:, 2]
         if len(v) < 200 and abs(z.min()) < .02 and np.allclose([*t, z.max()], [*sorted(dims[:2]), dims[2]], atol=.03): P.blocos.pop(k); return True
 
+def faixa(P, M, L, z0, z1, cor, ac):
+    """O pedaço de parede entre o alto do corpo e o forro: sem ele se vê o céu por baixo do beiral."""
+    if z1 - z0 > .01: poe(P, cx(-L / 2, L / 2, -.03, .07, z0, z1, .6), cor, ac, M, var=.03)
+
+@a_parte
+def encosta(P, M, L, W, zb, zc, aba, cor, ac, rec=None, pontas=(-1, 1)):
+    """Leva a parede de cidade.py até o plano do telhado. zb: beiral; zc: cumeeira; aba: quanto o beiral passa da parede. rec: recuo da cumeeira nas quatro águas."""
+    h = lambda meia: zb + (zc - zb) * aba / meia + .03  # entra no forro
+    a = h(W / 2 + aba); lado_ = lambda s, d: M @ (T(0, s * W / 2, 0) @ Rz(0 if s < 0 else math.pi) if d else T(s * L / 2, 0, 0) @ Rz(s * math.pi / 2))
+    for s in (-1, 1): faixa(P, lado_(s, True), L, zb - .06, a, cor, ac)
+    if rec is not None:
+        for s in (-1, 1): faixa(P, lado_(s, False), W, zb - .06, h(rec), cor, ac)
+        return
+    n = 6; pts = [(W / 2, zb - .06), (W / 2, a)] + [(W / 2 * (1 - k / n), a + (zc + .01 - a) * k / n) for k in range(1, n + 1)]
+    for s in pontas:
+        v = [(x * max(.004, w), -.03, z) for w, z in pts for x in np.linspace(-1, 1, 7)]; i = (np.arange(len(pts) - 1)[:, None] * 7 + np.arange(6)[None]).ravel()
+        poe(P, Malha(np.array(v, float), [np.stack([i, i + 1, i + 8, i + 7], -1)], suave=False), cor, ac, lado_(s, False), var=.03)
+
+def cidade_(c):
+    """As casas de cidade.py têm corpo próprio; aqui só se fecha o que falta entre ele e o telhado."""
+    if c != "dnd": return
+    import cidade
+    t0, q0 = cidade.telhado, cidade.quatro
+    def telhado(P, L, W, z0, z1, eixo="x", cobre=None, tons=cidade.BARRO, x=0, y=0, aba=.30, oit=cidade.MAD, cor=cidade.REBOCO, acab="concreto", pontas=(-1, 1), **k):
+        t0(P, L, W, z0, z1, eixo, cobre, tons, x, y, aba, oit, cor, acab, pontas, **k); encosta(P, T(x, y, 0) @ (np.eye(4) if eixo == "x" else Rz(math.pi / 2)), L, W, z0 - .06, z1, aba, cor, acab, pontas=pontas)
+    def quatro(P, L, W, z0, z1, rec, tons, cobre, aba=.28, **k):
+        q0(P, L, W, z0, z1, rec, tons, cobre, aba, **k); encosta(P, np.eye(4), L, W, z0 - .05, z1, aba, PAREDE4.get(atual[0], cidade.REBOCO), "concreto" if atual[0] in ("boticario",) else "pedra", rec)
+    PAREDE4 = {"boticario": ["#cfd2ac", "#c5c8a0"], "joalheiro": ["#cbbfa4", "#bdb196"], "banco": ["#d2c8b2", "#c4b9a2"], "mansao": ["#d9ccb0", "#cdbfa2"]}
+    cidade.telhado, cidade.quatro = telhado, quatro
+    c0, d0 = cidade.casebre, cidade.cede
+    def casebre(P, i):
+        """O barraco de uma água só: a parede sobe até a tábua inclinada, e a janela para nela."""
+        def cede(P, *k):
+            if i == 1:
+                pl = lambda y: 1.18 - .1614 * y
+                for b in P.blocos:
+                    v = b["v"]; m, e = (v.min(0) + v.max(0)) / 2, v.max(0) - v.min(0)
+                    if e.max() < 1.3 and max(abs(m[0]), abs(m[1])) > 1.0: v[:, 2] = np.minimum(v[:, 2], pl(v[:, 1]) - .02)
+                sobe(P, pl)
+            d0(P, *k)
+        cidade.cede = cede
+        try: c0(P, i)
+        finally: cidade.cede = d0
+    @a_parte
+    def sobe(P, pl):
+        C = ["#6d5236", "#7a5d3e"]; poe(P, cx(-1.1, 1.1, -.03, .07, .97, pl(-1.1) + .02, .6), C, "madeira_velha", T(0, -1.1, 0), var=.05)
+        for s in (-1, 1):
+            y = np.linspace(-1.1, 1.1, 9); x = s * 1.12; v = [(x, k, z) for k in y for z in (.95, pl(k) + .02)]; q = np.arange(8) * 2; f = np.stack([q, q + 2, q + 3, q + 1], -1)
+            poe(P, Malha(np.array(v, float), [f if s > 0 else f[:, ::-1]], suave=False), C, "madeira_velha", T(), var=.05)
+    cidade.casebre = casebre
+
 def liga(c):
     """Troca as funções nos módulos antes de as receitas as importarem."""
     cen[0] = c; J = JEITO[c]
@@ -122,20 +173,20 @@ def liga(c):
     da, qa, ga, la = formas.telhado_duas_aguas, formas.telhado_quatro_aguas, formas.telhado_gambrel, maquinas.laje
     @a_parte
     def f2(P, L, W, z0, z1, x, y, eixo, pontas):
-        j, pe = jeito(); R = T(x, y, 0) @ (np.eye(4) if eixo == "x" else Rz(math.pi / 2)); l, w = L - .58, W - .58; hz = z0 + .58 * (z1 - z0) / W - .02; volta(P, R, l, w, hz, j, eixo == "x" or L < 5, pedra=pe)
+        j, pe = jeito(); R = T(x, y, 0) @ (np.eye(4) if eixo == "x" else Rz(math.pi / 2)); l, w = L - .58, W - .58; hz = z0 + .58 * (z1 - z0) / W + .015; volta(P, R, l, w, hz, j, eixo == "x" or L < 5, pedra=pe)
         for s in (-1, 1): oitao(P, R @ T(s * l / 2, 0, 0) @ Rz(s * math.pi / 2), [(w / 2, hz), (0, z1 - .03)], j, pedra=pe)
     def duas(P, L, W, z0, z1, x=0, y=0, eixo="x", cobre=None, oitao=None, corpo=True, pontas=(-1, 1)):
         m = P.marca(); da(P, L, W, z0, z1, x, y, eixo, cobre, oitao, corpo, pontas)
         if corpo and z0 > .5 and min(L, W) > 1.2: tira_corpo(P, m, (L - .6, W - .6, z0)); f2(P, L, W, z0, z1, x, y, eixo, pontas)
     @a_parte
     def f4(P, L, W, z0, z1, rec, x, y):
-        j, pe = jeito(); hz = z0 + .29 * (z1 - z0) / max(rec, W / 2) - .02; volta(P, T(x, y, 0), L - .58, W - .58, hz, j, pedra=pe)
+        j, pe = jeito(); hz = z0 + .29 * (z1 - z0) / max(rec, W / 2) + .015; volta(P, T(x, y, 0), L - .58, W - .58, hz, j, pedra=pe)
     def quatro(P, L, W, z0, z1, rec=None, cobre=None, x=0, y=0):
         m = P.marca(); qa(P, L, W, z0, z1, rec, cobre, x, y)
         if z0 > .5 and min(L, W) > 2.2: tira_corpo(P, m, (L - .6, W - .6, z0)); f4(P, L, W, z0, z1, W / 2 if rec is None else rec, x, y)
     @a_parte
     def fg(P, L, W, z0, zq, z1, x, y, eixo, q):
-        j, pe = jeito(); R = T(x, y, 0) @ (np.eye(4) if eixo == "x" else Rz(math.pi / 2)); h = W / 2; a = h * q; l, w = L - .58, W - .78; hz = min(zq, z0 + .39 * (zq - z0) / a) - .02; volta(P, R, l, w, hz, j, True, pedra=pe)
+        j, pe = jeito(); R = T(x, y, 0) @ (np.eye(4) if eixo == "x" else Rz(math.pi / 2)); h = W / 2; a = h * q; l, w = L - .58, W - .78; hz = min(zq, z0 + .39 * (zq - z0) / a) + .015; volta(P, R, l, w, hz, j, True, pedra=pe)
         for s in (-1, 1): oitao(P, R @ T(s * l / 2, 0, 0) @ Rz(s * math.pi / 2), [(w / 2, hz)] + ([(h - a, zq)] if a > .4 else []) + [(0, z1 - .03)], j, pedra=pe)
     def gambrel(P, L, W, z0, zq, z1, x=0, y=0, eixo="x", cobre=None, oitao=None, q=.30):
         m = P.marca(); ga(P, L, W, z0, zq, z1, x, y, eixo, cobre, oitao, q)
@@ -149,7 +200,7 @@ def liga(c):
         return z
     import objetos
     for m in (formas, objetos, maquinas): m.telhado_duas_aguas, m.telhado_quatro_aguas, m.telhado_gambrel = duas, quatro, gambrel      # cada módulo guardou a sua cópia
-    maquinas.laje = laje
+    maquinas.laje = laje; cidade_(c)
 
 @a_parte
 def depois(P, q):
@@ -170,8 +221,41 @@ def depois(P, q):
         vao(P, em(.6, 1.86), J, .56, 0, .86, True)
         for a in (2.4, 4.4): vao(P, em(a, 1.60), J, .30, 1.45, 1.80)
     if i == "cabana_2":
+        poe(P, formas.cil(1.6, .33, 28), "#9c8a6c", "pedra", np.diag([1.08, 1, 1, 1]) @ T(0, 0, .70))      # da parede baixa até a palha
         vao(P, em(0, 1.62), J, .66, 0, .70, True)
         for a in (1.7, 3.3, 4.7): vao(P, em(a, 1.60), J, .34, .24, .56)
     if i == "farol":
         vao(P, em(0, 1.42), J, .52, 0, .95, True)
         for a, z, R in ((0, 1.5, 1.2), (2.2, 1.0, 1.29), (4.2, 1.7, 1.16), (3.1, 2.3, 1.08)): vao(P, em(a, R), J, .20, z, z + .36)
+    # torres de parede lisa: a mesma pedra aparelhada da muralha
+    PD = ["#ad9f87", "#a09279", "#b8ab93", "#978a73"]
+    if i == "torre":
+        for k, z in enumerate(np.arange(.50, 2.75, .285)): formas.anel_pedra(P, 1.89, z, 24, .14, .275, PD, irr=.06, jit=.008, a0=k % 2 * .131, a1=k % 2 * .131 + 2 * math.pi)
+    # as torres do muro e do portão tinham fiada sim, fiada não: aqui entram as que faltavam
+    if i == "torre_muro":
+        for z in (.81, 1.43, 2.05): formas.anel_pedra(P, 1.52, z, 21, .16, .29, PD, irr=.06, jit=.01, a0=math.pi / 21, a1=math.pi / 21 + 2 * math.pi)
+    if i == "portao":
+        for s in (-1, 1):
+            m = P.marca()
+            for z in (.51, 1.13, 1.75, 2.37): formas.anel_pedra(P, 1.24, z, 17, .15, .29, PD, irr=.06, jit=.01, a0=math.pi / 17, a1=math.pi / 17 + 2 * math.pi)
+            P.move(T(s * 2.70, 0, 0), m)
+    if i == "muralha_torre":
+        for z in np.arange(.02, 2.3, .29):
+            for s in (-1, 1): formas.fiada(P, -1.1, 1.1, s * 1.1, z, .52, .13, .285, PD, irr=.06); formas.fiada(P, -1.1, 1.1, s * 1.1, z, .52, .13, .285, PD, irr=.06, eixo="y")
+    if i == "mausoleu":
+        for s in (-1, 1): poe(P, cx(-1.0, 1.0, -.03, .07, 1.30, 1.18 + .18 + .57 * .175 / 1.125, .6), ["#a5a094", "#969185"], "pedra", T(s * .95, .15, 0) @ Rz(s * math.pi / 2))
+    if i == "cripta":
+        C = ["#7f857a", "#70766c"]
+        for y, g in ((-.8, 0), (1.4, math.pi)): poe(P, Malha(np.array([(-1.05, -.02, 1.0), (0, -.02, 1.0), (1.05, -.02, 1.0), (1.05, -.02, 1.08), (0, -.02, 1.42), (-1.05, -.02, 1.08)], float), [np.array([(0, 1, 4, 5), (1, 2, 3, 4)])], suave=False), C, "pedra", T(0, y, 0) @ Rz(g))
+        vao(P, T(0, -.8, .1), dict(J, por="#3d4a45", esq="#5c625a"), .62, 0, .82, True)
+    if i == "posto":
+        for x in (-1.9, 1.9):
+            for y in (-1.3, 1.3): poe(P, base.cubo(x - .13, x + .13, y - .13, y + .13, 0, 1.92), "#d6cfc2", "pintura", T()); poe(P, base.cubo(x - .2, x + .2, y - .2, y + .2, 0, .22), "#c9483a", "pintura", T())
+            poe(P, base.cubo(x - .42, x + .42, -.95, .95, 0, .1), "#b5b0a4", "concreto", T())
+            for y in (-.45, .45): poe(P, base.cubo(x - .22, x + .22, y - .15, y + .15, .1, .92), "#e8e2d4", "pintura", T()); poe(P, base.cubo(x - .23, x + .23, y - .16, y + .16, .92, 1.06), "#c9483a", "pintura", T()); poe(P, base.cubo(x - .15, x + .15, y - .165, y, .56, .8), "#39474f", "vidro", T())
+    # a chapa da moldura tampava o vidro de quem olha de lado: ele vem para a face, com a travessa por cima
+    if i == "janela" and cen[0] in ("cyberpunk", "moderno"):
+        cy = cen[0] == "cyberpunk"; y0 = .126 if cy else .081
+        for s in (-1, 1):
+            poe(P, base.cubo(-.37, .37, *sorted((s * y0, s * (y0 + .012))), .44, .67), "#4fb8d0" if cy else "#9fd0dc", "luz" if cy else "vidro", T(), **(dict(brilho=.45) if cy else {}))
+            poe(P, base.cubo(-.02, .02, *sorted((s * y0, s * (y0 + .024))), .42, .69), "#2b313c" if cy else "#f2f0e8", "chapa" if cy else "pintura", T())

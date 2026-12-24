@@ -14,7 +14,7 @@ M.parte(function (M) {
   'use strict';
   const T = 32, B = T * T / 8, SO = .9, LM2 = (1 << 18) * 2, raio = 6;
   const cruza = (ax, ay, bx, by, w) => { const d = (bx - ax) * (w.y2 - w.y1) - (by - ay) * (w.x2 - w.x1); if (Math.abs(d) < 1e-9) return 2; const t = ((w.x1 - ax) * (w.y2 - w.y1) - (w.y1 - ay) * (w.x2 - w.x1)) / d, u = ((w.x1 - ax) * (by - ay) - (w.y1 - ay) * (bx - ax)) / d; return t >= 0 && t <= 1 && u >= -.02 && u <= 1.02 ? t : 2; };
-  const tapa = w => !w.t || w.t === 1, alt = (m, x, y) => M.alturaEm(m, x, y);
+  const tapa = w => w.t === 1 || (!w.t && !(w.m && M.vidroLimpo(w))), alt = (m, x, y) => M.alturaEm(m, x, y);
 
   /* O que se enxerga de (x, y) até R quadrados: parede, porta fechada e rocha param a vista; janela e porta aberta não.
      Devolve as células, em meios quadrados do mapa. Quem está no vão da porta enxerga os dois lados. */
@@ -27,7 +27,7 @@ M.parte(function (M) {
   // o cômodo em volta de um ponto, até as paredes. Nulo se o lugar é aberto demais para ser cômodo
   M.comodo = function (m, x, y, max = 3200) {
     const L = m.larg * 2, A = m.alt * 2, fe = new Uint8Array(L * A), H = new Map(), h = (i, j) => { const k = j * L + i; let v = H.get(k); if (v === undefined) H.set(k, v = alt(m, i / 2 + .25, j / 2 + .25)); return v; };
-    for (const w of m.paredes) { if (!tapa(w) && w.t !== 2) continue; const x0 = Math.max(0, Math.floor(Math.min(w.x1, w.x2) * 2) - 1), x1 = Math.min(L - 1, Math.ceil(Math.max(w.x1, w.x2) * 2)), y0 = Math.max(0, Math.floor(Math.min(w.y1, w.y2) * 2) - 1), y1 = Math.min(A - 1, Math.ceil(Math.max(w.y1, w.y2) * 2)); for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const a = i / 2 + .25, b = j / 2 + .25; if (cruza(a, b, a + .5, b, w) < 2) fe[j * L + i] |= 1; if (cruza(a, b, a, b + .5, w) < 2) fe[j * L + i] |= 2; } }
+    for (const w of m.paredes) { if (w.t === 3) continue; const x0 = Math.max(0, Math.floor(Math.min(w.x1, w.x2) * 2) - 1), x1 = Math.min(L - 1, Math.ceil(Math.max(w.x1, w.x2) * 2)), y0 = Math.max(0, Math.floor(Math.min(w.y1, w.y2) * 2) - 1), y1 = Math.min(A - 1, Math.ceil(Math.max(w.y1, w.y2) * 2)); for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) { const a = i / 2 + .25, b = j / 2 + .25; if (cruza(a, b, a + .5, b, w) < 2) fe[j * L + i] |= 1; if (cruza(a, b, a, b + .5, w) < 2) fe[j * L + i] |= 2; } }
     const i0 = Math.floor(x * 2), j0 = Math.floor(y * 2); if (i0 < 0 || j0 < 0 || i0 >= L || j0 >= A) return null; const h0 = h(i0, j0), vi = new Uint8Array(L * A), l = [[i0, j0]]; vi[j0 * L + i0] = 1;
     for (let q = 0; q < l.length; q++) { if (l.length > max) return null; const [i, j] = l[q]; for (const [a, b, f, k] of [[1, 0, 1, 0], [-1, 0, 1, -1], [0, 1, 2, 0], [0, -1, 2, -L]]) { const u = i + a, v = j + b; if (u < 0 || v < 0 || u >= L || v >= A) return null; const z = v * L + u; if (vi[z] || fe[j * L + i + k] & f || h(u, v) - h0 > SO) continue; vi[z] = 1; l.push([u, v]); } }
     // na rocha, um passo a mais mostra a beira da parede cavada

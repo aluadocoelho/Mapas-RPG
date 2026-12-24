@@ -270,7 +270,7 @@ M.parte(function (M) {
     const longe = (x, y, r) => { const p = h.dentro(x, y); return h.folga(...p) < -r && noCais(x, y) < -r * .7 && (!reg || o.velho(x, y) > 3 && o.area(x, y) > 2); }; const so = (f, r, op) => { for (let i = 0; i < 40; i++) { const x = S.entre(2, L - 2), y = S.entre(2, A - 2); if (longe(x, y, r)) { o.poe(f, x, y, S() * 6.283, op); return; } } };
     if (S.chance(.5)) so('barco', 3.2, {}); if (cen === 'cthulhu' && S.chance(.55)) for (let i = S.int(2, 5); i > 0; i--) so('tentaculo', 2.2, { e: S.entre(.9, 1.5) });
     // ---------- os outros andares, alinhados por baixo e por cima do mesmo ponto
-    const cj = m.cj = { id: 'c' + P.id, nome: S.um(BATISMO[cen]), andares: { 0: m }, nau: receita(h, P, m, mv) }; m.z = 0; m.andar = nm[0]; if (!reg && !m.nome) m.nome = h.nome + ' ' + cj.nome; m.navio = { x: h.x, y: h.y, g: h.g, porte: h.porte };
+    const cj = m.cj = { id: 'c' + P.id, nome: S.um(BATISMO[cen]), andares: { 0: m }, predios: [], nau: receita(h, P, m, mv) }; m.z = 0; m.andar = nm[0]; if (!reg && !m.nome) m.nome = h.nome + ' ' + cj.nome; m.navio = { x: h.x, y: h.y, g: h.g, porte: h.porte };
     for (const z of [1, -1, -2]) { if (z > 0 ? !P.casa : !P.salas[z]) continue; const n = M.novoMapa({ cenario: cen, tipo: 'navio', semente: m.semente, larg: L, alt: A, ajustes: m.ajustes, z, andar: P.nomes[z], cj }); n.nome = m.nome; const ob = M.Obra(n, o.pac); if (z < 0) n.luz = luzDe(z); const t = andar(z, ob); (z > 0 ? deCima : interior)(t, P); cj.andares[z] = n; }
   };
 

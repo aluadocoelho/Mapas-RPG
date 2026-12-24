@@ -149,6 +149,7 @@ header{transition:opacity .22s}
 }
 @media (max-width:350px){#cenarios svg{display:none!important}#faixa span{display:none!important}.chave2 button,#modo button,#telhado button{min-width:40px}#barra button{width:36px}}
 /* celular deitado: o trilho encolhe e o painel fica ao lado */
+#continentes{grid-template-columns:repeat(6,1fr)}#continentes svg{width:1.85rem;height:1.85rem;stroke-width:1.1}#cxPlaneta .chave{margin-top:.5rem}
 @media (max-height:480px) and (min-width:501px){
   body{--trilho:52px;--lamina:320px}#painel{grid-template-columns:var(--trilho) calc(320px - var(--trilho))}
   header,#abas span{display:none}#abas{padding-top:0}#abas button{min-height:44px;flex:1 1 0}#puxa{height:40px}#faixa{height:44px}

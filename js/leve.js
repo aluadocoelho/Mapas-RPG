@@ -35,6 +35,7 @@ precision highp float; uniform sampler2D uX; uniform float uA; in vec2 t; out ve
 
     // ---------- o que mudou
     const tudo = () => { if (S) S.v.fill(1); sujos = []; if (fundo) fundo.velho = true; };
+    eu.refaz = tudo; // as folhas das peças ficaram mais finas: repinta sem esvaziar a tela
     // r em quadrados do mapa. Longe do traço só a sombra comprida muda: isso espera a mão parar (velho = 2)
     function mexeu(r) { const m = mo.atual(); if (!S || !m) return; if (fundo) fundo.velho = true; sujos.push(r); if (sujos.length > 24) sujos = [M.junta(sujos)]; const z = S.z, q = 9, x0 = Math.floor(((r.x0 + m.ox - q) * z - S.X) / C), y0 = Math.floor(((r.y0 + m.oy - q) * z - S.Y) / C), x1 = Math.floor(((r.x1 + m.ox + q) * z - S.X) / C), y1 = Math.floor(((r.y1 + m.oy + q) * z - S.Y) / C); for (let j = Math.max(0, y0); j <= Math.min(S.ny - 1, y1); j++) for (let i = Math.max(0, x0); i <= Math.min(S.nx - 1, x1); i++) if (!S.v[j * S.nx + i]) S.v[j * S.nx + i] = 2; }
     mo.ouve = r => { if (S) mexeu({ x0: r.x0 / M.POR_Q, y0: r.y0 / M.POR_Q, x1: r.x1 / M.POR_Q, y1: r.y1 / M.POR_Q }); };

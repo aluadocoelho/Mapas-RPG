@@ -8,7 +8,7 @@ def ve(nome, ok, extra=''): print(('certo  ' if ok else 'FALHOU ') + nome, extra
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']); cel = PARTE == 'celular'
     c = b.new_context(accept_downloads=True, **(dict(viewport={'width': 390, 'height': 844}, device_scale_factor=2, has_touch=True, is_mobile=True) if cel else dict(viewport={'width': 1440, 'height': 900}))); g = c.new_page()
-    g.on('console', lambda m: erros.append(m.text[:300]) if m.type == 'error' else None); g.on('pageerror', lambda e: erros.append(str(e)[:400]))
+    g.on('console', lambda m: erros.append(m.text[:300]) if m.type == 'error' or m.type == 'warning' and 'GL' in m.text and 'GPU stall' not in m.text else None); g.on('pageerror', lambda e: erros.append(str(e)[:400]))
     g.goto('file:///E:/github/Mapas-RPG/index.html'.replace('E:/github/Mapas-RPG', __import__('os').path.abspath(__import__('os').path.join(__import__('os').path.dirname(__file__), '..')).replace('\\', '/')))
     js = g.evaluate; pronto = lambda: g.wait_for_function('window.M&&M.app&&M.app.pronto', timeout=30000); foto = lambda n: FOTOS and g.screenshot(path=f'{FOTOS}/inc_{n}.jpg', type='jpeg', quality=86); espera = g.wait_for_timeout
     gera = lambda tipo, sem='a1', cen=CEN, amb='': (js("async([c,t,s,a])=>{const A=M.app;A.E.tipo=t;A.E.ambiente=a;await A.gera({cenario:c,semente:s})}", [cen, tipo, sem, amb]), pronto())

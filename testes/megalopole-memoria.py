@@ -1,0 +1,25 @@
+"""Prova que a megalópole sai da memória: entra na mesa, volta ao planeta, espera a folha das torres ser solta, três vezes, e conta o que ficou na placa e em arrays.
+Uso: python testes/megalopole-memoria.py"""
+import os, sys
+from playwright.sync_api import sync_playwright
+sys.stdout.reconfigure(encoding='utf8'); ruins = []
+def ve(n, ok, x=''): print(('certo  ' if ok else 'FALHOU ') + n, x, flush=True); ok or ruins.append(n)
+# conta os bytes de cada textura e de cada buffer, na criação e na soltura
+CONTA = """(()=>{const T=new Map(),B=new Map(),R=new Map(),lig={},P=WebGL2RenderingContext.prototype,bp=f=>({0x8058:4,0x8C43:4,0x881A:8,0x822F:4,0x822B:2,0x8229:1,0x822D:2,0x822E:4,0x8230:8,0x8814:16,0x81A6:4,0x8CAC:4,0x81A5:2,0x8C3A:4}[f]||4);window.PLACA=()=>{let t=0,b=0;for(const v of T.values())t+=v;for(const v of R.values())t+=v;for(const v of B.values())b+=v;return [Math.round(t/1e6),Math.round(b/1e6),T.size]};
+const e=(n,f)=>{const o=P[n];P[n]=function(...a){f.call(this,a);return o.apply(this,a)}};let un=0;e('activeTexture',a=>{un=a[0]});e('bindTexture',a=>{lig[un+'.'+a[0]]=a[1]});const de=g=>lig[un+'.'+g];
+e('texStorage2D',a=>{let s=0,[g,n,f,w,h]=a;for(let i=0;i<n;i++)s+=Math.max(1,w>>i)*Math.max(1,h>>i)*bp(f);T.set(de(g),s*(g===0x8513?6:1))});e('texStorage3D',a=>{let s=0,[g,n,f,w,h,d]=a;for(let i=0;i<n;i++)s+=Math.max(1,w>>i)*Math.max(1,h>>i)*d*bp(f);T.set(de(g),s)});e('texImage2D',a=>{if(a.length>8)T.set(de(a[0]),a[3]*a[4]*bp(a[2]))});
+e('deleteTexture',a=>T.delete(a[0]));let bl={};e('bindBuffer',a=>{bl[a[0]]=a[1]});e('bufferData',a=>{B.set(bl[a[0]],typeof a[1]==='number'?a[1]:a[1]?a[1].byteLength:0)});e('deleteBuffer',a=>B.delete(a[0]));let rb=null;e('bindRenderbuffer',a=>{rb=a[1]});e('renderbufferStorage',a=>R.set(rb,a[2]*a[3]*4));e('renderbufferStorageMultisample',a=>R.set(rb,a[1]*a[3]*a[4]*bp(a[2])));e('deleteRenderbuffer',a=>R.delete(a[0]))})()"""
+URL = 'file:///' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'index.html')).replace('\\', '/')
+with sync_playwright() as pw:
+    b = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist', '--js-flags=--expose-gc']); g = b.new_page(viewport={'width': 1366, 'height': 768}); js = g.evaluate; er = []; g.on('pageerror', lambda e: (er.append(str(e)[:300]), print('  ERRO', (getattr(e, 'stack', None) or str(e))[:500], flush=True))); g.on('console', lambda m: print('  CONSOLE', m.text[:500], flush=True) if m.type == 'error' and 'ERR_FAILED' not in m.text else None); g.route('**/fonts.g*/**', lambda r: r.abort()); g.add_init_script(CONTA)
+    # os 25 s de espera viram 1,5 s só na prova
+    g.add_init_script("(()=>{const o=window.setTimeout;window.setTimeout=(f,t,...a)=>o(f,t===25000?1500:t,...a)})()")
+    g.goto(URL); g.wait_for_function('window.M&&M.app&&M.app.pronto', timeout=90000); c = g.context.new_cdp_session(g)
+    def mede(n): js('gc()'); js('gc()'); t, bu, k = js('PLACA()'); a = round((c.send('Runtime.getHeapUsage').get('backingStorageSize') or 0) / 1e6); print(f'  {n}: texturas {t} MB em {k}, buffers {bu} MB, arrays {a} MB', flush=True); return t + bu, a
+    js("async()=>{M.app.E.tipo='mundo';await M.app.gera({cenario:'cyberpunk',semente:'lua-rubra-204'})}"); g.wait_for_timeout(500); mede('planeta, antes das torres'); g.wait_for_function('M.app.megalopole.pac&&M.app.Vi.motor', timeout=90000); g.wait_for_timeout(1500); mede('planeta, torres prontas'); fora = []; dentro = []
+    for i in range(3):
+        js("async i=>{const A=M.app,c=A.megalopole.marcos(A.mapa.mundo)[0];await A.megalopole.desce(c.x+i*3000,c.y)}", i); g.wait_for_function("M.app.vista==='mapa'&&!M.app.megalopole.indo", timeout=60000); g.wait_for_timeout(1500); dentro.append(mede(f'na mesa, vez {i + 1} ({js("M.app.tempoMega.pronta")} ms)')); ve(f'torres na mesa, vez {i + 1}', js("M.app.megalopole.Ca.info.tri>50000&&M.app.mapa.pecas.every(q=>M.app.mo.pecas().por[q.p])"))
+        js("async()=>{await M.app.megalopole.sobe()}"); g.wait_for_function("M.app.vista==='mundo'&&!M.app.ocupado", timeout=60000); mede('voltou'); js("()=>M.app.Mu.poeCam(M.app.Mu.E.x,M.app.Mu.E.y,.003)"); g.wait_for_function('!M.app.megalopole.pac', timeout=30000); g.wait_for_timeout(600); fora.append(mede('planeta, torres soltas'))
+    ve('da primeira à terceira volta a placa não cresce', fora[2][0] - fora[0][0] <= 8, f'{fora[0][0]} para {fora[2][0]} MB'); ve('nem os arrays', fora[2][1] - fora[0][1] <= 12, f'{fora[0][1]} para {fora[2][1]} MB'); ve('sair solta placa', dentro[2][0] - fora[2][0] > 40, f'{dentro[2][0]} para {fora[2][0]} MB')
+    js("async()=>{const m=await M.obreiro('gera',M.app.mo.pecas(),{cenario:'cyberpunk',tipo:'habitado',semente:'comum-7',larg:48,alt:36});await M.app.assume(m)}"); g.wait_for_timeout(1500); ve('mapa comum abre inteiro depois de soltar', js("M.app.mapa.pecas.every(q=>M.app.mo.pecas().por[q.p])")); ve('sem erro na página', not er, er[:3]); b.close()
+print('FALHAS:', ruins or 'nenhuma'); sys.exit(bool(ruins))

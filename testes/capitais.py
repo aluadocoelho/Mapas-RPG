@@ -56,7 +56,8 @@ with sync_playwright() as p:
         def toca(fam):
             q = g.evaluate("""f=>{const a=M.app,m=a.mapa,r=document.querySelector('#palco').getBoundingClientRect(),l=m.pecas.filter(p=>new RegExp(f).test(a.pac.por[p.p].familia)&&p.x>8&&p.y>8&&p.x<m.larg-8&&p.y<m.alt-8);if(!l.length)return null;const o=l[0];a.V.z=24;a.V.x=o.x-r.width/48;a.V.y=o.y-r.height/48;a.desenha();const c=a.Vi?null:1;return [r.left+(o.x-a.V.x)*24,r.top+(o.y-a.V.y)*24]}""", fam)
             if not q: return None
-            g.mouse.click(*q); g.wait_for_timeout(450); return g.evaluate("()=>{const f=document.querySelector('#fichaLugar');return f.classList.contains('on')?f.innerText:''}")
+            g.wait_for_function('([x,y])=>(document.elementFromPoint(x,y)||{}).id==="tela"', arg=q, timeout=20000)  # o desenho de espera ainda pode estar saindo
+            g.mouse.click(*q); g.wait_for_timeout(450); g.evaluate("async()=>{const f=document.querySelector('#fichaLugar');for(let i=0;i<60&&f.classList.contains('on')&&!f.innerText;i++)await new Promise(r=>setTimeout(r,50))}"); return g.evaluate("()=>{const f=document.querySelector('#fichaLugar');return f.classList.contains('on')?f.innerText:''}")
         solta('i', 'habitado', 'p3')
         for fam in ['^ferraria$', '^taverna$', '^templo_', '^deus_', '^est_', '^loja_magia$', '^banca_', '^portao$', '^estalagem$']:
             t = toca(fam); diz('ficha de ' + fam, bool(t) and 'undefined' not in t and 'NaN' not in t and '{' not in t, (t or '').replace('\n', ' | ')[:260]); foto(fam.strip('^$_')); g.keyboard.press('Escape'); g.wait_for_timeout(300); u = toca(fam); g.keyboard.press('Escape'); g.wait_for_timeout(350); diz('mesma porta, mesma ficha, e fecha no Esc', u == t and g.evaluate("!document.querySelector('#fichaLugar').classList.contains('on')"))

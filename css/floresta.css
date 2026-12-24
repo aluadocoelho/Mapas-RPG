@@ -1,0 +1,7 @@
+/* Copa, casas e chão: a chave da cidade nas copas (js/cidade-floresta.js), na faixa embaixo do mapa. */
+#copas[hidden]{display:none}
+#copas:not([hidden]){animation:chega .28s ease}
+#copas::before{content:"";width:1px;margin:12px 6px;background:var(--linha)}
+#copas svg{width:34px;height:23px;stroke-width:1.5}
+@media (max-width:820px){#copas button{min-width:40px}#copas svg{width:30px;height:21px}}
+@media (prefers-reduced-motion:reduce){#copas{animation:none!important}}

@@ -25,6 +25,8 @@ Pelo endereço acima ou, com a pasta baixada, com dois cliques em `index.html`. 
 5. **Clima:** hora do dia, névoa, chuva (ou neve e cinza, conforme o ambiente) e grade (quadrada, hexagonal ou nenhuma). Em *Desempenho*, escolha entre automático, leve e completo.
 6. **Guardar:** baixe a imagem leve (WebP), sem perda (PNG) ou um vídeo curto que se repete (WebM), com o peso à vista antes de baixar; guarde no navegador ou salve o arquivo `.mapa`, que continua editável em outro aparelho.
 
+Para caçar defeito de passagem entre as vistas, abra com `?depura` no endereço ou aperte `Ctrl+Shift+D`: o depurador vigia os últimos 15 s, aponta travada, tela lavada e névoa de carga, e salva uma tira de fotos.
+
 No celular, um dedo pinta e dois dedos passeiam e aproximam. No teclado: `Ctrl+Z` desfaz, `Ctrl+Y` refaz e `P` recolhe o painel. No celular, a alça acima das abas fecha, abre ou estica o painel.
 
 ## O que tem por dentro
@@ -67,6 +69,7 @@ python testes/castelos.py 7
 python testes/portais.py
 python testes/mundo.py lugar --cen cyberpunk
 python testes/inclinado.py mundo
+python testes/transicao.py dnd
 python testes/regioes.py dados dnd moderno
 python testes/regioes.py emendas dnd
 python testes/regioes.py emendas --novos dnd

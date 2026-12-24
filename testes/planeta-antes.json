@@ -1,0 +1,158 @@
+{
+ "7 dnd": {
+  "mundo": "f6d280e65345",
+  "mesa": [
+   "1365ac27027d",
+   "9d1de5732f9c",
+   "e42b44090a6a",
+   "ab0b19491d43",
+   "a186ded9321e",
+   "1a22ee3beb0b",
+   "5b2ccecce4ef",
+   "ad762fc65e5c",
+   "200127fd4919",
+   "dee9c1e1c4d9",
+   "a5ee9e6697c8",
+   "bbc910659dbb"
+  ],
+  "pintura": [
+   "589cb335b408",
+   "2db4212274d0",
+   "8cdf70b86f9c",
+   "1aacdf194bec",
+   "9f2cc5adfc19",
+   "24fca5c0cd32",
+   "868e9f1bab94"
+  ]
+ },
+ "12345 dnd": {
+  "mundo": "bff5a6a0a0f0",
+  "mesa": [
+   "fd4755fbea56",
+   "0da70784f548",
+   "0d7eb1aa511f",
+   "3dcc65ec62d5",
+   "98e289c411dc",
+   "7e7d390f041b",
+   "d9f39c770761",
+   "88965d87cae7",
+   "3998367910e6",
+   "1b9f3b7999f6",
+   "1822610642e3",
+   "de55c4bd0b0b"
+  ],
+  "pintura": [
+   "d56fcadf8f5f",
+   "1f5560f31c0a",
+   "835d931de765",
+   "99c4cf358dfd",
+   "6ea12388c271",
+   "9f2cc5adfc19",
+   "6f0c65700a69"
+  ]
+ },
+ "374080047 dnd": {
+  "mundo": "0268bee9805a",
+  "mesa": [
+   "3f92010c5d13",
+   "c6f0f81e4c42",
+   "6f09e859b866",
+   "18ef8b7d4db0",
+   "839a6cef9320",
+   "7e360b637e77",
+   "c20f388f7424",
+   "b38492515b71",
+   "664e1bc76bc5",
+   "c85a3ab5f472",
+   "9812420546e9",
+   "b51539fd16cc"
+  ],
+  "pintura": [
+   "2e8377f4d2c8",
+   "4cabf5b1b7ca",
+   "84812be5f7ab",
+   "b50dbf84e0db",
+   "82412715d56d",
+   "3c35c3dcba16",
+   "9f2cc5adfc19"
+  ]
+ },
+ "7 cthulhu": {
+  "mundo": "82076f3a1f45",
+  "mesa": [
+   "28aba1f55817",
+   "0e5a3d167598",
+   "e42b44090a6a",
+   "ab0b19491d43",
+   "a186ded9321e",
+   "1a22ee3beb0b",
+   "5b2ccecce4ef",
+   "159ef54033bd",
+   "200127fd4919",
+   "dee9c1e1c4d9",
+   "a5ee9e6697c8",
+   "bbc910659dbb"
+  ],
+  "pintura": [
+   "8a2dd0cc072d",
+   "693caf978e5e",
+   "3430001c0069",
+   "febbcbc5c0b4",
+   "c892569056f9",
+   "a2f455e35433",
+   "835fa7b631a2"
+  ]
+ },
+ "99 cyberpunk": {
+  "mundo": "ce937179240f",
+  "mesa": [
+   "f1f6a13ed71a",
+   "afc992d6890c",
+   "00cd540701a1",
+   "acde764077e3",
+   "1dbd82493b70",
+   "64b74fa58a2d",
+   "dfaee7c603b5",
+   "f2757a7e46c6",
+   "aec8a90ea6fa",
+   "b0e2e979d258",
+   "3bc2e25609ec",
+   "1547773bc8a9"
+  ],
+  "pintura": [
+   "84596593656f",
+   "ccbf41a2977c",
+   "34f4fcd56ee3",
+   "1fa048a93767",
+   "1f2d7cd8b45d",
+   "0f8a4eaba216",
+   "b6a959f5610f"
+  ]
+ },
+ "2024 moderno": {
+  "mundo": "beb822b2f0bf",
+  "mesa": [
+   "96d0fb8bcd29",
+   "52c111ccf824",
+   "3f94aa42e0b9",
+   "131a8ec03832",
+   "4a365021f262",
+   "0ef752d3aa8c",
+   "8fca4af0f45b",
+   "b8ec3d253d9a",
+   "5f243d62312d",
+   "d5a2e828eb80",
+   "5d3430cf8dc9",
+   "87f5c5f593ec"
+  ],
+  "pintura": [
+   "ff539f2a5ee9",
+   "ba55fc64de0f",
+   "5c785bae35cd",
+   "8f9d3324d914",
+   "0f231f9d180a",
+   "a9f57e73e3d6",
+   "95f26a070cc7"
+  ]
+ }
+}

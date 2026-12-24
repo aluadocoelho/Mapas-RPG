@@ -6,31 +6,38 @@
   M.Vista = function (o) {
     const { mo, tela, V, area, pede, calmo } = o, eu = { quer: false, pausa: false }, C = { g: 0, i: 0 }, A = { g: 0, i: 0 }, $ = s => document.querySelector(s), cx = $('#olhar'); let In = null, an = null, muro = null, ult = { ...LADO }, indo = null;
     const mapa = () => o.mapa(), FOV = i => M.mis(.8, 24, M.sua(0, 32 * G, i)) * G, mist = () => M.lim(Math.max(C.i / (3 * G), Math.abs(volta(C.g)) / (2 * G)), 0, 1);
-    const script = u => new Promise(ok => { const s = document.createElement('script'); s.src = u; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s); }), PAC = {}; window.MODELOS_PACOTE = (id, p) => { PAC[id] = p; };
+    const script = u => window.CARGA ? CARGA.traz(u) : new Promise(ok => { const s = document.createElement('script'); s.src = u; s.onload = () => ok(true); s.onerror = () => ok(false); document.head.append(s); }), PAC = {}; window.MODELOS_PACOTE = (id, p) => { PAC[id] = p; };
 
     // ligada: a tela mostra a maquete, nem que seja a caminho de deitar
     eu.on = () => !!In && !!In.dados() && !!mapa() && o.vista() !== 'mundo' && (C.i > .0005 || Math.abs(C.g) > .0005);
     eu.inclina = () => eu.quer && !eu.pausa;
-    const visao = k => { const r = area(); return { x: V.x + r.width / V.z / 2, y: V.y + r.height / V.z / 2, h: 0, z: V.z * k, g: C.g, i: C.i, fov: FOV(C.i) }; }, cam = () => { const r = area(); return In.camera(visao(1), r.width, r.height); };
+    // a câmera só desce quando o que vai aparecer já está pronto por baixo: até lá ela fica deitada (inclinação quase zero, que já desenha a maquete)
+    let aguarda = null; eu.pronta = () => !!In && !!In.dados() && !In.falta && !mo.obras(); Object.defineProperty(eu, 'aguarda', { get: () => !!aguarda });
+    const visao = k => { const r = area(), cx = V.x + r.width / V.z / 2, cy = V.y + r.height / V.z / 2; return { x: cx, y: cy, h: In && In.alvoH && C.i > 0 ? In.alvoH(cx, cy) * M.sua(0, .35, C.i) : 0, z: V.z * k, g: C.g, i: C.i, fov: FOV(C.i) }; }, cam = () => { const r = area(); return In.camera(visao(1), r.width, r.height); };
     const centro = (x, y, z = V.z) => { const r = area(); V.z = z; V.x = x - r.width / z / 2; V.y = y - r.height / z / 2; };
     const plano = (c, x, y, h = 0) => { const [p, d] = c.raio(x, y), t = (h - p[2]) / Math.min(d[2], -.03); return [p[0] + d[0] * t, p[1] + d[1] * t]; };
 
     // ---------- carregar: só na primeira vez que alguém inclina
-    eu.prepara = async cen => { if (!In) In = M.Inclinado(mo, tela); const l = [In.pronto(p => o.avanca(.15 + p * .85))]; if (!In.modelos[cen]) l.push((async () => { if (!PAC[cen]) await script('modelos/' + cen + '.js'); if (PAC[cen]) { await In.carregaModelos(cen, PAC[cen]); PAC[cen] = null; } })()); await Promise.all(l); };
+    eu.prepara = async cen => { if (!In) In = M.Inclinado(mo, tela); const l = [In.pronto(p => o.avanca(.15 + p * .85))]; if (!In.modelos[cen]) l.push((async () => { if (!PAC[cen]) await script('modelos/' + cen + '.js'); if (PAC[cen]) { await In.carregaModelos(cen, PAC[cen]); PAC[cen] = null; } })()); if (temSom(cen)) l.push((async () => { const id = cen + '_sombrios'; if (!PAC[id]) await script('modelos/' + id + '.js'); if (PAC[id]) await In.carregaModelos(id, PAC[id]); else In.modelos[id] = { por: {} }; PAC[id] = null; })()); for (const t of terrenosDe(cen)) l.push(eu.modeloTerreno(cen, t)); await Promise.all(l); };
+    // a folha de um terreno especial traz as suas malhas; só pesa para quem já inclinou
+    eu.modeloTerreno = async (cen, ter) => { const id = cen + '_' + ter, T = M.TERRENOS[ter], f = T ? T.folhas[cen] : id; if (!In || In.modelos[id] || !f) return; if (T) { In.aqueceTerreno(ter); await In.terrenoPronto(ter); } if (!PAC[f]) await script('modelos/' + f + '.js'); if (PAC[f]) await In.carregaModelos(id, PAC[f]); else In.modelos[id] = { por: {} }; PAC[f] = null; };
+    const terrenosDe = cen => { const P = mo.pecas(); return ((P && P.partes) || []).filter(p => p.ter).map(p => p.ter); };
+    const temSom = cen => { const P = mo.pecas(); return !!(P && P.soma && In && !In.modelos[cen + '_sombrios']); }; // as peças dos domínios sombrios têm pacote de modelos próprio
     async function vai(liga) {
-      if (indo) return; if (liga && !o.consente(() => vai(true))) return; const cen = mapa().cenario; if (liga && (!In || !In.modelos[cen])) { indo = true; mostra(true); o.espera('Levantando paredes e telhados'); try { await eu.prepara(cen); } catch (e) { console.error(e); indo = null; o.espera(null); mostra(); o.recado('Este aparelho não consegue inclinar o mapa.'); return; } indo = null; o.espera(null); }
+      if (indo) return; if (liga && !o.consente(() => vai(true))) return; const cen = mapa().cenario; if (liga && (!In || !In.modelos[cen] || temSom(cen))) { indo = true; mostra(true); o.espera('Levantando paredes e telhados'); try { await eu.prepara(cen); } catch (e) { console.error(e); indo = null; o.espera(null); mostra(); o.recado('Este aparelho não consegue inclinar o mapa.'); return; } indo = null; o.espera(null); }
       eu.quer = liga; mostra(); o.lembra(liga); segue();
     }
     // leva a câmera para onde ela deve estar agora
     function segue(ms = 620) { const d = eu.inclina() ? { ...ult } : { g: 0, i: 0 }; C.g = volta(C.g); if (d.i && In && o.vista() !== 'mundo') { mo.tema = mapa().cenario; In.sinc(); } anima(d, ms); o.mudou(); }
-    function anima(d, ms) { Object.assign(A, d); if (o.vista() === 'mundo') { C.g = C.i = 0; an = null; return; } an = { de: { ...C }, t0: performance.now(), ms: calmo ? 1 : ms }; mostra(); pede(); }
-    eu.passo = t => { let f = false; if (an) { const k = M.lim((t - an.t0) / an.ms, 0, 1), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; C.g = M.mis(an.de.g, A.g, e); C.i = M.mis(an.de.i, A.i, e); mostra(); if (k >= 1) { an = null; C.g = A.g = volta(A.g); if (C.i < .0005 && Math.abs(C.g) < .0005) { C.i = C.g = 0; o.chegou(); } } f = true; }
+    function anima(d, ms) { Object.assign(A, d); aguarda = null; if (o.vista() === 'mundo') { C.g = C.i = 0; an = null; return; } if (d.i && C.i < .0005) { an = null; C.i = .0006; aguarda = { ms, t0: performance.now() }; } else parte(ms); mostra(); pede(); }
+    const parte = ms => { an = { de: { ...C }, t0: performance.now(), ms: calmo ? 1 : ms }; };
+    eu.passo = t => { let f = false; if (aguarda) { if (o.livre() && (eu.pronta() || t - aguarda.t0 > 2600)) { const { ms } = aguarda; aguarda = null; parte(ms); } f = true; } if (an) { const k = M.lim((t - an.t0) / an.ms, 0, 1), e = k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; C.g = M.mis(an.de.g, A.g, e); C.i = M.mis(an.de.i, A.i, e); mostra(); if (k >= 1) { an = null; C.g = A.g = volta(A.g); if (C.i < .0005 && Math.abs(C.g) < .0005) { C.i = C.g = 0; o.chegou(); } } f = true; }
       if (muro) { const k = Math.min(1, (t - muro.t0) / (calmo ? 1 : 320)); In.corte = M.mis(muro.de, muro.pa, k * k * (3 - 2 * k)); if (k >= 1) muro = null; f = true; } return f || (eu.on() && In.falta); };
     eu.troca = () => vai(!eu.quer); eu.para = liga => { if (liga !== eu.quer) vai(liga); };
     // enquanto a pessoa abre terreno novo o mapa deita, e depois volta
     eu.deita = s => { if (eu.pausa === s) return; eu.pausa = s; if (eu.quer) segue(420); mostra(); };
     // no mundo, de longe, é sempre de cima; ao chegar na mesa a câmera desce de novo
-    eu.chega = () => { C.g = C.i = 0; an = null; if (eu.inclina()) segue(760); mostra(); }; eu.larga = () => { C.g = C.i = 0; an = null; mostra(); };
+    eu.chega = () => { C.g = C.i = 0; an = aguarda = null; if (eu.inclina()) segue(760); mostra(); }; eu.larga = () => { C.g = C.i = 0; an = aguarda = null; mostra(); };
 
     // ---------- desenho
     eu.desenha = (k, op) => In.quadro(visao(k), { ...op, solto: !!op.mundo }, mist());
@@ -69,7 +76,7 @@
       const i = $('#incl'), gr = Math.round((ab ? A.i || ult.i : ult.i) / G); i.value = gr; i.style.setProperty('--v', (gr - i.min) / (i.max - i.min) * 100 + '%'); $('#norte svg').style.transform = `rotate(${-(eu.on() ? C.g : 0) / G}deg)`;
     }
     cx.querySelectorAll('[data-v]').forEach(b => { b.onclick = () => eu.para(b.dataset.v === 'lado'); }); $('#giraE').onclick = () => eu.gira(-1); $('#giraD').onclick = () => eu.gira(1); $('#norte').onclick = () => { ult.g = 0; anima({ g: 0, i: ult.i }, 420); };
-    $('#incl').oninput = e => { an = null; C.i = A.i = ult.i = e.target.value * G; C.g = A.g = volta(A.g); mostra(); pede(); };
+    $('#incl').oninput = e => { an = aguarda = null; C.i = A.i = ult.i = e.target.value * G; C.g = A.g = volta(A.g); mostra(); pede(); };
     $('#muros').onclick = () => { const b = $('#muros'), c = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(c)); b.title = c ? 'Levantar as paredes' : 'Cortar as paredes para ver dentro'; muro = { de: In.corte, pa: c ? .3 : 1, t0: performance.now() }; pede(); };
     eu.atualiza = () => { $('#muros').hidden = !mapa() || !mapa().paredes.length; mostra(); if (mapa() && In && eu.inclina() && o.vista() !== 'mundo' && !C.i && !an) segue(700); }; Object.defineProperty(eu, 'motor', { get: () => In }); eu.C = C; eu.A = A; return eu;
   };

@@ -52,14 +52,14 @@ float H(vec2 p){ return texture(uA,p/vec2(textureSize(uA,0))).r; }
 void main(){ vec2 p=gl_FragCoord.xy; float h=H(p)+.03; vec2 d=normalize(uL.xy); float te=uL.z/length(uL.xy); float oc=0.; float s=.12; for(int k=0;k<44;k++){ float r=h+s*te; if(r>uTeto)break; oc=max(oc,(H(p+d*s*uQ)-r)/(.06+s*.10)); s*=1.09; s+=.03; } o=vec4(1.-clamp(oc,0.,1.)); }`;
 
   // ---------------------------------------------------------------- camadas (espaço da tela)
-  const FS_TERRENO = CAB + M.GLSL_RUIDO + `
+  const FS_TERRENO = CAB + M.GLSL_RUIDO + M.GLSL_SOMBRA + `
 uniform vec2 uV,uO; uniform sampler2D uK; uniform float uZ; uniform vec2 uM; uniform float uT; uniform int uSem;
 uniform sampler2D uR,uA,uB; uniform sampler2DArray uC,uN; uniform vec2 uDobra; uniform float uNeve; uniform vec3 uAg[3]; uniform vec3 uEsp; uniform float uOnda,uFora; uniform int uVao; uniform sampler2D uBaixo; uniform vec4 uBx; // uVao: andar de cima, onde o que não tem piso é vazio
-uniform sampler2D uCli; uniform int uTemC; uniform int uBC[4]; uniform vec3 uAgC[12]; uniform vec3 uEsC[4]; uniform float uTopoC[4]; uniform float uPoeC[4]; // ambientes: neve, deserto, selva, vulcão
+uniform sampler2D uCli; uniform int uTemC; uniform int uBC[${M.TOT_C}]; uniform vec3 uAgC[${M.TOT_C * 3}]; uniform vec3 uEsC[${M.TOT_C}]; uniform float uTopoC[${M.TOT_C}]; uniform float uPoeC[${M.TOT_C}]; // ambientes: neve, deserto, selva, vulcão e, do 4 em diante, os domínios sombrios
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 vec2 gX,gY; float mac; int cl=-1;
 void mat(int k,vec2 p,out vec4 c,out vec4 n){ // duas cópias giradas, escolhidas por ruído largo: o olho não acha a repetição
- vec2 u=p/${M.LADRILHO.toFixed(1)}; vec2 v=mat2(.8,.6,-.6,.8)*u*.93+.37; bool reto=k>=4&&k!=8&&k!=9; if(reto) v=u;
+ vec2 u=p/${M.LADRILHO.toFixed(1)}; vec2 v=mat2(.8,.6,-.6,.8)*u*(cl==4||cl==9?.47:.93)+.37; bool reto=k>=4&&k!=8&&k!=9; if(reto) v=u;
  float t=reto?0.:smoothstep(.42,.58,mac); if(cl>=0){ if(k<4) k+=uBC[cl]; else if(k==8||k==9) k+=uBC[cl]-4; }
  c=mix(textureGrad(uC,vec3(u,k),gX,gY),textureGrad(uC,vec3(v,k),gX,gY),t);
  vec4 a=textureGrad(uN,vec3(u,k),gX,gY),b=textureGrad(uN,vec3(v,k),gX,gY); a.xy=a.xy*2.-1.; b.xy=b.xy*2.-1.; b.xy=b.xy*mat2(.8,.6,-.6,.8); n=mix(a,reto?a:b,t); }
@@ -70,14 +70,14 @@ void main(){ vec2 p=uV+gl_FragCoord.xy/uZ,P=p+uO; vec2 uv=p/uM; gX=vec2(1./uZ/${
  vec2 dob=vec2(fbg(P*1.15,4,.55,uSem+11),fbg(P*1.15+7.7,4,.55,uSem+15));
  vec4 A=texture(uA,(p+dob*uDobra.x*2.4)/uM), B=texture(uB,uv), Bd=uDobra.y>0.?texture(uB,(p+dob*uDobra.y*2.)/uM):B;
  float w[7]; w[0]=A.r;w[1]=A.g;w[2]=A.b;w[3]=uDobra.y>0.?A.a:texture(uA,uv).a;w[4]=Bd.r;w[5]=B.g;w[6]=B.b; float ag=texture(uB,(p+dob*.16)/uM).a;
- float nv=uNeve; if(uTemC>0&&texture(uK,uv).g<.5){ vec4 q=texture(uCli,(p+dob*1.1)/uM); float b=1.-dot(q,vec4(1.)); for(int k=0;k<4;k++) if(q[k]>b){ b=q[k]; cl=k; }
+ float nv=uNeve; if(uTemC>0&&texture(uK,uv).g<.5){ vec4 q=texture(uCli,(p+dob*1.1)/uM); float b=1.-dot(q,vec4(1.)); for(int k=0;k<4;k++) if(q[k]>b){ b=q[k]; cl=k; } vec2 sb=sombra((p+dob*1.1)/uM); if(sb.y>.5) cl=4+int(sb.x);
   if(cl>=0){ nv=uTopoC[cl]; { float z=.5+.55*fbg(P*.62,4,.6,uSem+21); w[4]*=1.-.8*smoothstep(.10,-.10,z-uPoeC[cl]); w[3]*=1.-.8*smoothstep(.10,-.10,z-uPoeC[cl]*.55); } } }
  vec4 c,n; mat(0,P,c,n); vec3 cor=c.rgb; float hh=c.a; vec2 nd=n.xy; float ca=n.z, gl=n.w; float feito=0.; float bor=0.; float che=0.;
  float nit=clamp(1.6/uZ,.012,.2);
  for(int k=0;k<7;k++){ if(w[k]<.02) continue; vec4 d,e; mat(k+1,P,d,e); bool obra=k>=5||(k>=3&&uDobra.y<=0.); float am=obra?0.:(k==4?.22:.42);
   float q=w[k]+(d.a-.5)*am-(hh-.5)*am*.5; float s=smoothstep(.5-nit-am*.18,.5+nit+am*.18,q); 
   float degr=(k==3||k>=5)?.05:(k==4?-.05:0.); if(degr!=0.){ vec2 g=vec2(dFdx(s),dFdy(s))*uZ*degr; nd=nd*(1.-s)-clamp(g,-.8,.8); bor=max(bor,(1.-abs(s*2.-1.))*.3*step(.001,abs(degr))); }
-  else nd*=1.-s; if(cl==3&&k==4) d.rgb*=vec3(.60,.55,.54); cor=mix(cor,d.rgb,s); che=max(che,s); hh=mix(hh,d.a,s); nd+=e.xy*s; ca=mix(ca,e.z,s); gl=mix(gl,e.w,s); if(k>=3) feito=max(feito,s); }
+  else nd*=1.-s; if(cl==3&&k==4) d.rgb*=vec3(.60,.55,.54); if(cl>3&&k>=3) { float lu=dot(d.rgb,vec3(.33)); d.rgb=mix(d.rgb,(mix(vec3(lu),d.rgb,.35)+.08)*(uSCob[cl-4].rgb+.10)*1.25,.85); } cor=mix(cor,d.rgb,s); che=max(che,s); hh=mix(hh,d.a,s); nd+=e.xy*s; ca=mix(ca,e.z,s); gl=mix(gl,e.w,s); if(k>=3) feito=max(feito,s); }
  cor*=1.-bor;
  // variação larga: seco no alto, fresco na baixa
  cor*=mix(1.,.86+.30*(lar*.5+.5),1.-feito*.7); cor=mix(cor,cor*vec3(1.10,1.02,.86),clamp(h*.22,0.,.5)*(1.-feito));
@@ -86,13 +86,15 @@ void main(){ vec2 p=uV+gl_FragCoord.xy/uZ,P=p+uO; vec2 uv=p/uM; gX=vec2(1./uZ/${
    float hs=h; if(h>nv-1.2){ hs=0.; for(int k=0;k<8;k++){ float a=float(k)*.785; hs+=texture(uR,uv+vec2(cos(a),sin(a))*(k%2==0?.45:.9)/uM).z; } hs=min(h,hs/8.+.25); } float t=smoothstep(nv-.45,nv+.45,hs+lar*.9+(hh-.5)*1.1-.22*min(decl,2.5)); t*=1.-feito; if(t>.01){ vec4 d2,e; mat(9,P,d2,e); cor=mix(cor,d2.rgb,t); nd=mix(nd,e.xy,t); ca=mix(ca,1.,t); gl*=1.-t; } }
  vec2 N=nn+nd*.62;
  // água
- float em=0.; { float bw=max(nit,.03); float q=ag+(hh-.5)*.10; float s=smoothstep(.5-bw,.5+bw,q); float mo=smoothstep(.30,.5,q)*(1.-s)*(1.-feito); cor*=1.-.42*mo; gl=mix(gl,.35,mo);
+ float em=0.; if(cl>3){ em=gl*(1.-feito); gl*=.15; if(cl==4) em*=smoothstep(-.22,.38,fbg(P/11.+3.,4,.55,uSem+97))*1.15; } { float bw=max(nit,.03); float q=ag+(hh-.5)*.10; float s=smoothstep(.5-bw,.5+bw,q); float mo=smoothstep(.30,.5,q)*(1.-s)*(1.-feito); cor*=1.-.42*mo; gl=mix(gl,.35,mo);
   if(s>.003){ float f=clamp((q-.5)*2.1,0.,1.); f=f+.12*lar*f; vec3 g0=uAg[0],g1=uAg[1],g2=uAg[2],es0=uEsp; if(cl>=0){ g0=uAgC[cl*3]; g1=uAgC[cl*3+1]; g2=uAgC[cl*3+2]; es0=uEsC[cl]; } vec3 a=f<.35?mix(g0,g1,f/.35):mix(g1,g2,smoothstep(.35,1.,f)); a=mix(mix(cor,a,.55),a,smoothstep(0.,.3,f)); 
    vec2 u1=P/7.3+vec2(uT*.010,uT*.006),u2=P.yx/4.1-vec2(uT*.008,-uT*.011); vec4 e1=texture(uN,vec3(u1,11)),e2=texture(uN,vec3(u2,11)); vec2 on=(e1.xy+e2.yx-1.)*uOnda; float cr=texture(uC,vec3(u1,11)).a*texture(uC,vec3(u2,11)).a;
-   a*=.9+.5*(cr-.2); float li=.5+.5*sin((q-.5)*46.-uT*.7+dob.x*7.); float es=(1.-smoothstep(.0,.055,q-.5))*.85+smoothstep(.72,.95,li)*(1.-smoothstep(.02,.24,q-.5))*.42*smoothstep(.35,.6,cr*2.2); if(cl==3){ // lava: crosta escura rachada, com fogo nas frestas e no meio
-    float v1=abs(fbg(P*.75+vec2(uT*.015,uT*.008),4,.55,uSem+90)),v2=abs(fbg(P*2.1-vec2(uT*.02,0.),3,.5,uSem+93)); float fo=max(1.-smoothstep(.02,.15,v1),(1.-smoothstep(.0,.10,v2))*.7); fo=max(fo,smoothstep(.55,1.,f)*.75)*smoothstep(.0,.10,q-.5); a=mix(vec3(.13,.07,.06)*(.7+hh*.7),mix(g0,mix(g1,g2,fo*fo),smoothstep(.3,.95,fo)),smoothstep(.12,.6,fo)); em=smoothstep(.15,.75,fo)*.85*s*(1.-feito); }
-   else a=mix(a,es0,clamp(es,0.,.9)*(1.-feito*.85));
-   a=mix(a,cor*vec3(.36,.42,.46)+a*.10,feito); cor=mix(cor,a,s); che=max(che,s); N=mix(N,on*mix(.5,.18,feito),s); oc=mix(oc,1.,s*.7); ca=mix(ca,1.,s); gl=mix(gl,cl==3?.12:.92,s); } }
+   a*=.9+.5*(cr-.2); float li=.5+.5*sin((q-.5)*46.-uT*.7+dob.x*7.); float es=(1.-smoothstep(.0,.055,q-.5))*.85+smoothstep(.72,.95,li)*(1.-smoothstep(.02,.24,q-.5))*.42*smoothstep(.35,.6,cr*2.2); em*=1.-s; if(cl==3||cl==4){ // lava: crosta escura rachada, com fogo nas frestas e no meio
+    float v1=abs(fbg(P*.75+vec2(uT*.015,uT*.008),4,.55,uSem+90)),v2=abs(fbg(P*2.1-vec2(uT*.02,0.),3,.5,uSem+93)); float fo=max(1.-smoothstep(.02,.15,v1),(1.-smoothstep(.0,.10,v2))*.7); fo=max(fo,smoothstep(.55,1.,f)*(cl==4?.18+.60*smoothstep(.40,.68,fbg(P*.36+vec2(uT*.01,0.),4,.55,uSem+99)*.5+.5):.75))*smoothstep(.0,.10,q-.5); a=mix(vec3(.13,.07,.06)*(.7+hh*.7),mix(g0,mix(g1,g2,fo*fo),smoothstep(.3,.95,fo)),smoothstep(.12,.6,fo)); em=smoothstep(.15,.75,fo)*.85*s*(1.-feito); }
+   else if(cl==9){ // abismo: o vazio lá embaixo, com estrelas e um fio de névoa na beira
+    float pr=smoothstep(.0,.13,q-.5),ne=fbg(P*.32+vec2(uT*.012,-uT*.007),5,.55,uSem+94)*.5+.5; a=mix(cor*.62,mix(g1,g2,pr),smoothstep(.03,.12,q-.5)); { float ca2=q-.5+hh*.03+dob.x*.035,fa=.5+.5*sin(ca2*95.); a=mix(a,cor*mix(.18,.62,fa)*(1.-smoothstep(.0,.12,ca2)*.92),1.-smoothstep(.08,.14,ca2)); } a+=g0*smoothstep(.52,.9,ne)*.34*smoothstep(.08,.26,q-.5); float st=0.; for(int k=0;k<2;k++){ vec2 e=P*(2.3+float(k)*2.9); ivec2 i=ivec2(floor(e)); vec2 f2=fract(e)-.5-(h2(i,uSem+61+k)-.5)*.7; st+=step(.66,h1(i,uSem+71+k))*smoothstep(.09+1.2/uZ,.0,length(f2))*1.3*(.5+.5*sin(uT*.8+h1(i,uSem+5)*40.)*.6+.2); } st*=smoothstep(.05,.18,q-.5); a=mix(a,vec3(.80,.90,1.),clamp(st,0.,1.)); em=(st*.8+smoothstep(.5,.9,ne)*.16)*s*(1.-feito); }
+   else { a=mix(a,es0,clamp(es,0.,.9)*(1.-feito*.85)); if(cl==5||cl==7||cl==8){ float v1=abs(fbg(P*.55+vec2(uT*.018,-uT*.011),4,.55,uSem+95)); em=((1.-smoothstep(.0,.16,v1))*.55+clamp(es,0.,1.)*.35+.07)*(cl==7?.45:1.)*s*(1.-feito); a=mix(a,mix(g0,es0,.35),(1.-smoothstep(.0,.13,v1))*.55*(cl==7?.4:1.)); if(cl==7){ float na=fbg(P*.42+vec2(uT*.006,0.),5,.6,uSem+98)+.28*(1.-smoothstep(.0,.16,q-.5)),np=smoothstep(.10,.17,na); a=mix(a,mix(vec3(.30,.34,.10),vec3(.50,.53,.20),smoothstep(.12,.45,na+cr*.2)),np*.86); em*=1.-np*.9; on*=1.-np*.8; } } }
+   a=mix(a,cor*vec3(.36,.42,.46)+a*.10,feito); cor=mix(cor,a,s); che=max(che,s); N=mix(N,on*mix(.5,.18,feito)*(cl==9?0.:1.),s); oc=mix(oc,1.,s*.7); ca=mix(ca,1.,s); gl=mix(gl,cl==3||cl==4?.12:cl==9?.03:.92,s); } }
  cor*=mix(.62,1.,ca);
  bool fora=p.x<0.||p.y<0.||p.x>uM.x||p.y>uM.y||texture(uK,uv).r<.5;
  if(uVao>0){ vec2 q=(p-uBx.xy)/max(uBx.zw,.01); vec3 b=uBx.z>0.?textureLod(uBaixo,q,0.).rgb*.5:vec3(.03); cor=mix(b,cor,che); N*=che; gl*=che; } else che=1.;
@@ -102,7 +104,7 @@ void main(){ vec2 p=uV+gl_FragCoord.xy/uZ,P=p+uO; vec2 uv=p/uM; gX=vec2(1./uZ/${
 precision highp float; layout(location=0) in vec4 aS; uniform vec2 uV,uT2; uniform float uZ,uRaio; out vec2 vP; flat out vec4 vS;
 void main(){ vec2 a=aS.xy,b=aS.zw,d=b-a; float l=max(length(d),1e-4); d/=l; vec2 n=vec2(-d.y,d.x); vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.; vec2 p=(a+b)*.5+d*q.x*(l*.5+uRaio)+n*q.y*uRaio; vP=p; vS=aS; gl_Position=vec4((p-uV)*uZ/uT2*2.-1.,0.,1.); }`;
   const FS_SEG = CAB + `in vec2 vP; flat in vec4 vS; out vec4 o; void main(){ vec2 d=vS.zw-vS.xy; float t=clamp(dot(vP-vS.xy,d)/max(dot(d,d),1e-6),0.,1.); o=vec4(length(vP-vS.xy-d*t)); }`;
-  const FS_PAREDE = CAB + M.GLSL_RUIDO + `
+  const FS_PAREDE = CAB + M.GLSL_RUIDO + M.GLSL_SOMBRA + `
 uniform vec2 uV,uO; uniform float uZ; uniform sampler2D uS,uR; uniform vec2 uM; uniform sampler2DArray uC,uN; uniform float uEsp,uAlt,uNeon; uniform vec3 uNe[2]; uniform int uPasso,uSem;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
 void main(){ vec2 px=gl_FragCoord.xy; float d=texelFetch(uS,ivec2(px),0).r; if(d>1.4) discard; vec2 p=uV+px/uZ,P=p+uO; 
@@ -110,31 +112,36 @@ void main(){ vec2 px=gl_FragCoord.xy; float d=texelFetch(uS,ivec2(px),0).r; if(d
  float jag=uNeon>0.?0.:(gn(P*5.,uSem+4)*.018); float m=uEsp*.5+jag; float nit=.8/uZ; float a=1.-smoothstep(m-nit,m+nit,d); if(a<.004) discard;
  vec2 T=vec2(textureSize(uS,0)); vec2 g=vec2(texelFetch(uS,ivec2(px)+ivec2(1,0),0).r-texelFetch(uS,ivec2(px)-ivec2(1,0),0).r,texelFetch(uS,ivec2(px)+ivec2(0,1),0).r-texelFetch(uS,ivec2(px)-ivec2(0,1),0).r); float gg=length(g); g=gg>1e-5?g/gg:vec2(0);
  float bi=smoothstep(m*.45,m,d); vec2 G=vec2(1./uZ/5.,0.); vec4 c=textureGrad(uC,vec3(P/5.,10),G,G.yx),n=textureGrad(uN,vec3(P/5.,10),G,G.yx); n.xy=n.xy*2.-1.;
- vec2 N=n.xy*.55+g*bi*.62; vec3 cor=c.rgb*mix(.7,1.,n.z)*(1.06-.22*bi); float e=0.,gl=n.w;
+ vec2 N=n.xy*.55+g*bi*.62; vec3 cor=c.rgb*mix(.7,1.,n.z)*(1.06-.22*bi); if(uTemS>0) cor=pedraS(cor,sombra(p/uM)); float e=0.,gl=n.w;
  if(uNeon>0.){ float f=1.-smoothstep(.018,.03+nit,d); vec3 ne=mix(uNe[0],uNe[1],smoothstep(-.12,.12,gn(P/7.,uSem+31))); cor=mix(cor,ne,f); e=f; }
  float h=texture(uR,clamp(p/uM,0.,1.)).z; o0=vec4(cor*a,a); o1=vec4(N*a,(h+uAlt-bi*.06)*a,a); o2=vec4(e*a,gl*a,a,a); }`;
 
   const VS_PECA = `#version 300 es
-precision highp float; layout(location=0) in vec4 aP; layout(location=1) in vec4 aR; layout(location=2) in vec4 aX; layout(location=3) in vec4 aCor;
-uniform vec2 uV,uT2,uM,uF; uniform float uZ,uD; uniform sampler2D uR; out vec2 vU,vP; flat out vec4 vG; flat out vec4 vC; flat out float vH0,vChato;
-void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec2 l=(q-.5)*aR.zw/uD*aP.w; l.x*=aX.y; float c=cos(aP.z),s=sin(aP.z); vec2 p=aP.xy+vec2(c*l.x-s*l.y,s*l.x+c*l.y);
- vP=p; vU=(aR.xy+q*aR.zw)/uF; vG=vec4(c,s,aX.y,aX.x*aP.w); vC=aCor; vChato=aX.z; vH0=textureLod(uR,clamp(aP.xy/uM,0.,1.),0.).z; gl_Position=vec4((p-uV)*uZ/uT2*2.-1.,0.,1.); }`;
-  const FS_PECA = CAB + M.GLSL_RUIDO + `
-in vec2 vU,vP; uniform sampler2D uCli,uK; uniform vec2 uM,uO; uniform int uTemC,uSem; uniform vec4 uCob; uniform vec3 uCoC[4]; flat in vec4 vG; flat in vec4 vC; flat in float vH0,vChato; uniform sampler2D uCor,uRel,uBri;
+precision highp float; layout(location=0) in vec4 aP; layout(location=1) in vec4 aR; layout(location=2) in vec4 aX; layout(location=3) in vec4 aCor; layout(location=4) in float aZ; // aZ: quanto a peça está acima do chão
+uniform vec2 uV,uT2,uM,uF; uniform float uZ,uD; uniform sampler2D uR; out vec2 vU,vP,vLo; flat out vec4 vG; flat out vec4 vC; flat out float vH0,vChato,vComum;
+void main(){ vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1); vec2 l=(q-.5)*aR.zw/uD; vLo=l; l*=aP.w; l.x*=aX.y; float c=cos(aP.z),s=sin(aP.z); vec2 p=aP.xy+vec2(c*l.x-s*l.y,s*l.x+c*l.y);
+ vP=p; vU=(aR.xy+q*aR.zw)/uF; vG=vec4(c,s,aX.y,aX.x*aP.w); vC=aCor; vChato=aX.z; vComum=aX.w; vH0=textureLod(uR,clamp(aP.xy/uM,0.,1.),0.).z+aZ; gl_Position=vec4((p-uV)*uZ/uT2*2.-1.,0.,1.); }`;
+  const FS_PECA = CAB + M.GLSL_RUIDO + M.GLSL_SOMBRA + M.GLSL_PALHA + `in vec2 vLo;
+uniform vec4 uPe[3]; // tinta das peças de um plano (mesa.tema.peca); sem ela, a cor é a original
+vec3 tinge(vec3 k,float nz,float em){ if(uPe[0].w<=0.) return k; float l=clamp(dot(k,vec3(.3,.55,.15))*1.6,0.,1.); vec3 c=mix(k,mix(uPe[0].rgb,uPe[1].rgb,l),uPe[0].w); return mix(k,mix(c,uPe[2].rgb,uPe[2].w*smoothstep(.75,.25,nz)),1.-em); }
+in vec2 vU,vP; uniform sampler2D uCli,uK; uniform vec2 uM,uO; uniform int uTemC,uSem; uniform vec4 uCob; uniform vec3 uCoC[4]; flat in vec4 vG; flat in vec4 vC; flat in float vH0,vChato,vComum; uniform sampler2D uCor,uRel,uBri;
 layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2;
-void main(){ vec4 c=texture(uCor,vU); float a=c.a*vC.a; if(a<.01) discard; vec3 r=texture(uRel,vU).rgb; vec3 b=texture(uBri,vU).rgb; vec2 n=r.xy*2.-1.; n=mix(vec2(0.),n,step(.02,length(n))); n.x*=vG.z; n=vec2(vG.x*n.x-vG.y*n.y,vG.y*n.x+vG.x*n.y);
- vec3 k=c.rgb; k*=mix(vC.rgb*2.,vec3(1.),b.r);
- if(uTemC>0){ vec2 uv=vP/uM; vec4 q=texture(uCli,uv)*uCob; float t=max(max(q.r,q.g),max(q.b,q.a)); if(t>.01&&texture(uK,uv).g<.5){ vec3 co=t==q.r?uCoC[0]:t==q.g?uCoC[1]:t==q.b?uCoC[2]:uCoC[3]; float pl=1.-length(n)+gn((vP+uO)*5.,uSem+27)*.5+(dot(c.rgb,vec3(.33))-.4)*.35; float s=t*smoothstep(.28,.72,pl)*(1.-b.r)*(vChato>.5?.6:1.); k=mix(k,co*(.80+.26*(dot(c.rgb,vec3(.33)))),s); } }
+void main(){ vec4 c=texture(uCor,vU); float a=c.a*min(vC.a,1.); if(a<.01) discard; vec3 r=texture(uRel,vU).rgb; vec3 b=texture(uBri,vU).rgb; vec2 n=r.xy*2.-1.; n=mix(vec2(0.),n,step(.02,length(n))); n.x*=vG.z; n=vec2(vG.x*n.x-vG.y*n.y,vG.y*n.x+vG.x*n.y);
+ if(vC.a>2.){ float mx=max(c.r,max(c.g,c.b)),L=dot(c.rgb,vec3(.3,.55,.15)),w=smoothstep(.22,.36,(mx-min(c.r,min(c.g,c.b)))/(mx+1e-4))*smoothstep(.10,.22,L)*smoothstep(.30,.42,r.z)*smoothstep(.34,.20,c.r-c.g); if(w>.01){ vec2 f=palha(vLo,(vC.a-1.)*.5); c.rgb=mix(c.rgb,c.rgb*mix(1.,.43/L,.62)*f.x,w); vec2 tg=vC.a>4.&&vC.a<6.?normalize(vec2(-vLo.y,vLo.x)+1e-5):vec2(1.,0.); tg.x*=vG.z; tg=vec2(vG.x*tg.x-vG.y*tg.y,vG.y*tg.x+vG.x*tg.y); n+=tg*w*(f.y*.45-dot(n,tg)*.70); } }
+ vec3 k=c.rgb; k*=mix(vC.rgb*2.,vec3(1.),b.r); k=tinge(k,sqrt(max(0.,1.-dot(n,n))),b.r);
+ if(uTemC>0){ vec2 uv=vP/uM; vec4 q=texture(uCli,uv)*uCob; float t=max(max(q.r,q.g),max(q.b,q.a)); if(t>.01&&texture(uK,uv).g<.5){ vec3 co=t==q.r?uCoC[0]:t==q.g?uCoC[1]:t==q.b?uCoC[2]:uCoC[3]; float pl=1.-length(n)+gn((vP+uO)*5.,uSem+27)*.5+(dot(c.rgb,vec3(.33))-.4)*.35; float s=t*smoothstep(.28,.72,pl)*(1.-b.r)*(vChato>.5?.6:1.); k=mix(k,co*(.80+.26*(dot(c.rgb,vec3(.33)))),s); }
+  if(uTemS>0&&texture(uK,uv).g<.5) k=cobreS(alheia(k,sombra(uv),vComum*(1.-b.r)),sombra(uv),1.-length(n)+gn((vP+uO)*5.,uSem+27)*.5+(dot(c.rgb,vec3(.33))-.4)*.35,(1.-b.r)*(vChato>.5?.6:1.));
+  if(uTemS>0&&vComum!=0.&&texture(uK,uv).g<.5){ vec2 sb=sombra(uv); if(sb.y>.02){ int d=int(sb.x); float bo=smoothstep(.45,.95,length(n))*uSRe[d].y*sb.y*(1.-b.r); k=mix(k,uSAr[d].rgb,bo*.6); b.r=max(b.r,bo*.22); } } }
  float ah=smoothstep(.35,.75,a); float h=vH0+r.z*vG.w; o0=vec4(k*a,a); if(vChato>.5){ o1=vec4(n*a*.0,0.,0.); o2=vec4(b.r*a,b.g*a,a,a); } else { o1=vec4(n*ah,h*ah,ah); o2=vec4(b.r*a,b.g*a,a,a); } }`;
 
   // ---------------------------------------------------------------- luz
   const FS_OCLUSAO = CAB + `
-uniform sampler2D uG1,uSL; uniform vec2 uV,uM; uniform float uZ; uniform vec3 uL; uniform float uAlc; out vec4 o;
+uniform sampler2D uG1,uSL; uniform vec2 uV,uM; uniform float uZ,uSs; uniform vec3 uL; uniform float uAlc,uAlM; out vec4 o;
 void main(){ ivec2 T=textureSize(uG1,0); vec2 px=gl_FragCoord.xy*uAlc; ivec2 ip=ivec2(px); float h=texelFetch(uG1,min(ip,T-1),0).z; float ig=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
- vec2 d=normalize(uL.xy); float te=uL.z/length(uL.xy); float oc=0.; float s=.03+.05*ig; for(int k=0;k<34;k++){ float r=h+.05+s*te; vec2 q=px+d*s*uZ; if(r>7.||q.x<0.||q.y<0.) break; float H=texelFetch(uG1,min(ivec2(q),T-1),0).z; oc=max(oc,(H-r)/(.05+s*.13)); s+=.055+s*.075; }
+ vec2 d=normalize(uL.xy); float te=uL.z/length(uL.xy); float oc=0.; float s=.03+.05*ig; for(int k=0;k<34;k++){ float r=h+.05+s*te; vec2 q=px+d*s*uZ; if(r>uAlM||q.x<0.||q.y<0.) break; float H=texelFetch(uG1,min(ivec2(q),T-1),0).z; oc=max(oc,(H-r)/(.05+s*.13)); s+=.055+s*(uAlM>7.?.095:.075); }
  float so=1.-clamp(oc,0.,1.); vec2 p=uV+px/uZ; so=min(so,texture(uSL,p/uM).r);
  float ao=0.; for(int k=0;k<10;k++){ float a=(float(k)+ig)*.6283*1.0; float r=(k%2==0?.16:.42)*(.6+.8*ig); vec2 q=px+vec2(cos(a),sin(a))*r*uZ; float H=texelFetch(uG1,clamp(ivec2(q),ivec2(0),T-1),0).z; ao+=clamp((H-h-.04)/(r*2.2),0.,1.); } 
- o=vec4(so,clamp(1.-ao/10.*1.25,0.,1.),h*.1+.2,1.); }`;
+ o=vec4(mix(1.,so,uSs),clamp(1.-ao/10.*1.25,0.,1.),h*.1+.2,1.); }`;
   const FS_BORRA = CAB + `uniform sampler2D uX; out vec4 o; void main(){ ivec2 p=ivec2(gl_FragCoord.xy),T=textureSize(uX,0)-1; vec4 c=texelFetch(uX,p,0); vec3 s=vec3(0); for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++){ vec4 q=texelFetch(uX,clamp(p+ivec2(x,y),ivec2(0),T),0); float w=exp(-abs(q.b-c.b)*60.)*exp(-float(x*x+y*y)*.18); s+=vec3(q.rg,1.)*w; } o=vec4(s.xy/s.z,c.b,1.); }`;
   const VS_LUZ = `#version 300 es
 precision highp float; layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; uniform vec2 uV,uT2; uniform float uZ; out vec2 vP; flat out vec4 vL,vC;
@@ -145,9 +152,10 @@ void main(){ vec2 d=vL.xy-vP; float r=length(d)/vL.z; if(r>1.) discard; float f=
  o=vec4(vC.rgb*f*b,1.); }`;
   const FS_ILUMINA = CAB + `
 uniform sampler2D uG0,uG1,uG2,uOc,uLa,uCl; uniform vec3 uL,uSF,uCF,uSD,uCD; uniform vec2 uV,uM,uLp; uniform sampler2D uK; uniform float uZ,uEm,uMol,uRef; out vec4 o;
-void main(){ float kd=texture(uK,(uV+gl_FragCoord.xy/uZ)/uM).g; vec3 uSol=mix(uSF,uSD,kd),uCeu=mix(uCF,uCD,kd); float uLamp=mix(uLp.x,uLp.y,kd); ivec2 p=ivec2(gl_FragCoord.xy); vec2 uv=gl_FragCoord.xy/vec2(textureSize(uG0,0)); vec4 a=texelFetch(uG0,p,0),b=texelFetch(uG1,p,0),e=texelFetch(uG2,p,0); vec4 oc=texture(uOc,uv); 
+void main(){ float kd=texture(uK,(uV+gl_FragCoord.xy/uZ)/uM).g*step(texelFetch(uG1,ivec2(gl_FragCoord.xy),0).w,1.5); vec3 uSol=mix(uSF,uSD,kd),uCeu=mix(uCF,uCD,kd); float uLamp=mix(uLp.x,uLp.y,kd); ivec2 p=ivec2(gl_FragCoord.xy); vec2 uv=gl_FragCoord.xy/vec2(textureSize(uG0,0)); vec4 a=texelFetch(uG0,p,0),b=texelFetch(uG1,p,0),e=texelFetch(uG2,p,0); vec4 oc=texture(uOc,uv); 
  vec3 cor=pow(a.rgb,vec3(2.2)); vec3 n=vec3(b.xy,sqrt(max(.03,1.-dot(b.xy,b.xy)))); float nl=max(0.,dot(n,uL)); float so=oc.r; float ao=oc.g*mix(.35,1.,e.b);
  vec3 la=texture(uLa,uv).rgb; la/=1.+max(la.r,max(la.g,la.b))*.55; vec3 am=uCeu*(.62+.38*n.z-.18*(n.x+n.y)*.7)*ao; float gl=e.g;
+ { float cl_=max(a.r,max(a.g,a.b)),es_=min(a.r,min(a.g,a.b)); uSol=mix(uSol,vec3(dot(uSol,vec3(.3,.5,.2)))*vec3(.93,1.,1.10),smoothstep(.64,.82,es_)*(1.-smoothstep(.10,.18,cl_-es_))*smoothstep(-.06,.0,a.b-a.r)); } // neve: branco sem cor recebe o sol sem o amarelo, para não parecer areia
  vec3 v=cor*(uSol*nl*so+am+la*uLamp*(.55+.45*n.z)*mix(.6,1.,oc.g));
  vec3 hv=normalize(uL+vec3(0,0,1)); float sp=pow(max(0.,dot(n,hv)),mix(12.,90.,gl))*gl; v+=uSol*sp*so*.55; 
  // chão molhado devolve a luz das lâmpadas esticada
@@ -163,7 +171,7 @@ void main(){ float kd=texture(uK,(uV+gl_FragCoord.xy/uZ)/uM).g; vec3 uSol=mix(uS
   M.GLSL_BRUMA = `uniform sampler2D uMad; uniform vec4 uBru;
 float bruma(vec2 p,vec2 P,vec2 tela,float t,int s,float larga){ if(uBru.z<=0.) return 0.; float n=fbg(P/8.+vec2(t*.02,t*.011),4,.55,s+90); float e=min(min(p.x,p.y),min(uM.x-p.x,uM.y-p.y)); float m=texture(uMad,p/uBru.xy).r; m=smoothstep(0.,1.,m+n*1.6*m*(1.-m))*smoothstep(0.,larga,e+n*larga*.5+.1); vec2 q=(tela*2.-1.)*vec2(.84,.78); return clamp(max(1.-m,uBru.w*smoothstep(.60,1.12,length(q)+n*.16)),0.,1.)*uBru.z; }
 `;
-  const FS_FINAL = CAB + M.GLSL_RUIDO + `
+  const FS_FINAL = CAB + M.GLSL_RUIDO + M.GLSL_SOMBRA + M.GLSL_AR + `uniform float uArS;
 uniform sampler2D uX,uG0,uG1,uG2,uCl; uniform vec2 uV,uO,uM,uMarg,uTela; uniform sampler2D uK; uniform float uMk,uPap; uniform vec3 uLin; uniform float uZ,uVira,uT,uNev,uChuva; uniform sampler2D uCli; uniform int uTemC; uniform vec3 uTin,uSo,uBr,uNc; uniform vec4 uAr,uAs; uniform vec4 uGr; uniform vec3 uGc; uniform vec4 uPin; uniform vec3 uPc; uniform int uSem; uniform float uNoite; uniform vec3 uFundo,uJan; uniform int uVao; uniform sampler2D uBaixo; uniform vec4 uBx; uniform vec3 uL; out vec4 o;
 ` + M.GLSL_BRUMA + `float alt(ivec2 p){ return texelFetch(uG1,clamp(p,ivec2(0),textureSize(uG1,0)-1),0).z; }
 vec3 alb(ivec2 p){ return texelFetch(uG0,clamp(p,ivec2(0),textureSize(uG0,0)-1),0).rgb; }
@@ -172,6 +180,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
  vec3 v=texelFetch(uX,ip,0).rgb; vec3 cl=texture(uCl,uv).rgb; v+=cl*.55;
  // névoa em bancos, mais grossa na baixa
  if(uNev>0.){ float n=fbg(P/6.5+vec2(uT*.012,0.),4,.55,uSem+60)*.5+.5; float f=clamp(uNev*(1.25*smoothstep(.28,.75,n)+.35)*(1.-smoothstep(.3,3.2,alt(ip))*.75),0.,.93); vec3 nc=pow(uNc,vec3(2.2))*mix(.85,.16,uNoite)+cl*.6; v=mix(v,nc,f); }
+ vec2 sb=uVao>0?vec2(0.):sombra(p/uM)*vec2(1.,1.-step(.5,texture(uK,p/uM).g)); v=brumaS(v,sb,P,alt(ip),uT,uSem,uNoite,cl);
  // curva de filme e gradação
  v=v*(1.+v*.12)/(1.+v*.62); v=pow(max(v,0.),vec3(1./2.2)); float lu=dot(v,vec3(.3,.59,.11)); v=mix(vec3(lu),v,uAs.x); v=mix(v,v*mix(uSo*1.7,vec3(1.),smoothstep(0.,.55,lu)),.45); v=mix(v,v*mix(vec3(1.),uBr*1.06,smoothstep(.4,1.,lu)),.6); v=(v-.5)*uAs.y+.5; 
  // traço de tinta: onde a altura salta e onde a cor muda de repente
@@ -182,6 +191,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
  if(uAr.y>0.){ float L=dot(v,vec3(.3,.59,.11)); float ee=clamp(uZ/7.,3.,9.); float s1=risca(P,.75,ee,.6*smoothstep(.33,.10,L+gn(P*.7,uSem+9)*.09)), s2=risca(P,-.55,ee*.9,.5*smoothstep(.15,.02,L)); float brl=texelFetch(uG2,ip,0).r; v=mix(v,uTin,max(s1*.55,s2*.6)*uAr.y*(1.-brl)); v=mix(v,v*1.13+.02,uAr.y*smoothstep(.4,.7,L)*risca(P,.75,ee,.3)*.25); }
  // chuva; na neve caem flocos, no vulcão caem cinzas
  float fl=0.; if(uTemC>0&&uChuva>0.){ vec4 q=texture(uCli,p/uM); fl=q.r+q.a; if(fl>.02){ vec2 g=(px+uJan.xy)/uJan.z; float r=0.; for(int c=0;c<4;c++){ float e=13.+float(c)*9.; vec2 u=g*e+vec2(sin(uT*.5+g.y*5.+float(c)*2.)*.35,-uT*(1.1+float(c)*.22)); ivec2 i=ivec2(floor(u)); vec2 f=fract(u)-.5-vec2(h1(i,c+20)-.5,h1(i,c+40)-.5)*.5; float z=h1(i,c+3); r+=step(.52,z)*smoothstep(.17,.03,length(f)/(.55+z*.7))*(.95-float(c)*.14); } v=mix(v,q.r>q.a?vec3(.97,.98,1.):vec3(.42,.38,.36),clamp(r*min(1.,uChuva*1.6),0.,.95)*fl); } }
+ fl=max(fl,sb.y); if(uArS>0.) v=arS(v,sb,(px+uJan.xy)/uJan.z,uT,uSem,uChuva,uNoite);
  if(uChuva>0.&&fl<.98){ vec2 q=(g+uJan.xy)/uJan.z; float r=0.; for(int c=0;c<3;c++){ float e=26.+float(c)*17.; vec2 u=vec2(q.x*e*2.2+q.y*e*.42,q.y*e*.16-uT*(1.6+float(c)*.5)); ivec2 i=ivec2(floor(u)); vec2 f=fract(u); float z=h1(i,c+3); r+=step(.86,z)*smoothstep(.07,.0,abs(f.x-.5))*smoothstep(0.,.3,f.y)*smoothstep(1.,.5,f.y)*.35; } v+=r*(1.-fl)*uChuva*vec3(.55,.65,.8); }
  // andar de cima: onde não há piso aparece a foto do andar de baixo, desbotada, com a sombra da beirada
  float vz=0.; if(uVao>0){ float c=texelFetch(uG0,ip,0).a; vec2 q=(p-uBx.xy)/max(uBx.zw,.01),d=normalize(uL.xy)*uZ; vec3 b=uFundo; if(uBx.z>0.&&min(min(q.x,q.y),min(1.-q.x,1.-q.y))>0.){ b=texture(uBaixo,q).rgb; float s=0.; for(int k=1;k<7;k++) s+=texture(uG0,(px+d*float(k)*.16)/vec2(textureSize(uG0,0))).a; b=mix(uFundo,mix(vec3(dot(b,vec3(.3,.59,.11))),b,.6),.52)*(1.-s*.075); vz=1.; } v=mix(b,v,c); if(c>.5) vz=1.; }
@@ -201,6 +211,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
  if(uPin.z>0.){ float d=length(p-uPin.xy)-uPin.z; float l=1.-smoothstep(.8/uZ,1.9/uZ,abs(d)); float l2=1.-smoothstep(1.6/uZ,3./uZ,abs(d)); v=mix(v,vec3(.04),l2*.4); v=mix(v,uPc,l*.95); v=mix(v,uPc,uPin.w*(1.-smoothstep(-uPin.z,0.,d))*.12); }
  o=vec4(clamp(v,0.,1.),1.); }`;
 
+  M.FS_TERRENO = FS_TERRENO; M.VS_TELA_M = VS_TELA;
   M.Motor = function (tela) {
     const gl = tela.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('sem-webgl2');
@@ -212,20 +223,22 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
 
     // ---------- programas
     const comp = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; };
-    const progs = {};
+    const progs = {}, fontes = {}; let terr = () => null; // terr: os terrenos especiais do mapa aberto (js/terrenos.js)
     function prog(nome, vs, fs, lig) {
+      if (!nome.includes('@')) fontes[nome] = [vs, fs];
       const p = gl.createProgram(), a = comp(gl.VERTEX_SHADER, vs), b = comp(gl.FRAGMENT_SHADER, fs); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p);
       progs[nome] = { p, a, b, u: null, nome };
     }
+    const KPc = gl.getExtension('KHR_parallel_shader_compile'), Va = M.variantes('motor', fontes, prog, KPc && (k => !!progs[k].u || gl.getProgramParameter(progs[k].p, KPc.COMPLETION_STATUS_KHR))); eu.aqueceTerreno = id => Va.aquece(id); eu.terrenoPronto = id => Va.pronta(id);
     function usa(nome) {
-      const q = progs[nome];
+      const tl = terr(), tv = tl && Va.nome(nome, tl), q = progs[tv || nome];
       if (!q.u) {
         if (!gl.getProgramParameter(q.p, gl.LINK_STATUS)) throw new Error(nome + ': ' + gl.getShaderInfoLog(q.a) + gl.getShaderInfoLog(q.b) + gl.getProgramInfoLog(q.p));
         q.u = {}; const n = gl.getProgramParameter(q.p, gl.ACTIVE_UNIFORMS); let un = 0;
         gl.useProgram(q.p);
         for (let i = 0; i < n; i++) { const f = gl.getActiveUniform(q.p, i); const l = gl.getUniformLocation(q.p, f.name); if (!l) continue; const k = f.name.replace('[0]', ''); const am = f.type === gl.SAMPLER_2D || f.type === gl.SAMPLER_2D_ARRAY; q.u[k] = { l, t: f.type, n: f.size, un: am ? un : -1 }; if (am) gl.uniform1i(l, un++); }
       }
-      gl.useProgram(q.p); eu.pr = q; return q;
+      gl.useProgram(q.p); eu.pr = q; if (tv) { poe(Va.valores(tl)); for (const o of tl) { const f = M.TERRENOS[o.id].uniformes; if (f) poe(f(D.m, o, nome, eu)); } } return q;
     }
     function poe(o) {
       for (const k in o) {
@@ -237,7 +250,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     const cheia = () => { gl.bindVertexArray(vazio); gl.drawArrays(gl.TRIANGLES, 0, 3); };
 
     // ---------- texturas e alvos
-    const FMT = { [gl.RGBA8]: [gl.RGBA, gl.UNSIGNED_BYTE], [gl.RGBA16F]: [gl.RGBA, gl.HALF_FLOAT], [gl.R16F]: [gl.RED, gl.HALF_FLOAT], [gl.R32F]: [gl.RED, gl.FLOAT], [gl.R8]: [gl.RED, gl.UNSIGNED_BYTE] };
+    const FMT = { [gl.RGBA8]: [gl.RGBA, gl.UNSIGNED_BYTE], [gl.RGBA16F]: [gl.RGBA, gl.HALF_FLOAT], [gl.R16F]: [gl.RED, gl.HALF_FLOAT], [gl.R32F]: [gl.RED, gl.FLOAT], [gl.R8]: [gl.RED, gl.UNSIGNED_BYTE], [gl.RG8]: [gl.RG, gl.UNSIGNED_BYTE] };
     function tex(l, a, f, filtro) {
       const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, f, l, a);
       const q = filtro === undefined ? gl.LINEAR : filtro; gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, q); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, q); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -247,7 +260,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
       const fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); ts.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t.t, 0));
       gl.drawBuffers(ts.map((_, i) => gl.COLOR_ATTACHMENT0 + i)); return { fb, ts, l: ts[0].l, a: ts[0].a };
     }
-    const solta = al => { if (!al) return; al.ts.forEach(t => gl.deleteTexture(t.t)); gl.deleteFramebuffer(al.fb); };
+    const solta = al => { if (!al) return; al.ts.forEach(t => gl.deleteTexture(t.t)); if (al.rb) gl.deleteRenderbuffer(al.rb); gl.deleteFramebuffer(al.fb); };
     const vai = al => { gl.bindFramebuffer(gl.FRAMEBUFFER, al ? al.fb : null); gl.viewport(0, 0, al ? al.l : tela.width, al ? al.a : tela.height); };
 
     prog('normalTex', VS_TELA, M.NORMAL_TEX);
@@ -260,19 +273,23 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     const TT = 512; const cacheMat = {}; const receita = t => { const n = 'receita' + t; if (!progs[n]) prog(n, VS_TELA, M.RECEITA(t)); return n; };
     // compila em paralelo, sem travar a página; a tela de abertura espera por isto
     const kp = gl.getExtension('KHR_parallel_shader_compile');
-    eu.prepara = async (id, passo) => { M.TEMAS[id].mat.concat([M.ONDA]).forEach(m => receita(m.t)); if (!kp) { if (eu.nivel) while (eu.adianta(id)) await calma(); return preClima(); } const l = Object.values(progs).filter(q => !q.u); for (;;) { const f = l.filter(q => gl.getProgramParameter(q.p, kp.COMPLETION_STATUS_KHR)).length; passo && passo((l.length ? f / l.length : 1) * .6); if (f === l.length) break; await new Promise(r => setTimeout(r, 40)); } await aquece(passo); if (eu.nivel) while (eu.adianta(id)) await calma(); preClima(); };
+    // T-074: chamava-se prepara, e o prepara do relevo (T-033), mais abaixo, tomou o lugar dele: ninguém esperava a compilação e a primeira abertura congelava de 6 a 9 s
+    eu.compila = async (id, passo) => { M.TEMAS[id].mat.concat([M.ONDA]).forEach(m => receita(m.t)); if (id !== 'dnd') casas.forja(); if (!kp) { if (eu.nivel) while (eu.adianta(id)) await calma(); return preClima(); } const l = Object.values(progs).filter(q => !q.u); for (;;) { const f = l.filter(q => gl.getProgramParameter(q.p, kp.COMPLETION_STATUS_KHR)).length; passo && passo((l.length ? f / l.length : 1) * .6); if (f === l.length) break; await new Promise(r => setTimeout(r, 40)); } await aquece(passo); if (eu.nivel) while (eu.adianta(id)) await calma(); preClima(); };
     // receitas dos ambientes compilam depois, sem ninguém esperar
-    const preClima = () => M.CLIMA_ORD.forEach(c => M.CLIMAS[c].mat.forEach(m => receita(m.t)));
+    const preClima = () => { casas.forja(); M.CLIMA_ORD.forEach(c => M.CLIMAS[c].mat.forEach(m => receita(m.t))); };
     // a placa compila de novo quem escreve em vários alvos; um ponto invisível agora evita a travada no primeiro desenho
     let quente = false; const aquece = async passo => { if (quente) return; quente = true; const l = ['terreno', 'parede'].concat(R ? ['rede0', 'rede'] : []); for (let i = 0; i < l.length; i++) { const n = l[i][0] === 'r' ? 4 : 3, a = alvo(Array.from({ length: n }, (_, k) => tex(1, 1, n === 4 || k === 1 ? gl.RGBA16F : gl.RGBA8, gl.NEAREST))); gl.bindTexture(gl.TEXTURE_2D, null); gl.disable(gl.BLEND); usa(l[i]); vai(a); if (n === 4) gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, R.ubos[l[i] === 'rede0' ? 0 : 1]); cheia(); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let t = 0; t < 400; t++) { await new Promise(r => setTimeout(r, 25)); if (gl.clientWaitSync(f, 0, 0) !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(f); solta(a); passo && passo(.6 + .4 * (i + 1) / l.length); } };
     /* us: ambientes usados no mapa; cada um soma 6 materiais ao fim da pilha. A pilha guarda as camadas já feitas: um ambiente novo só
        acrescenta as dele, e o computador simples as recebe uma por vez (eu.adianta). */
-    const listaMat = id => { const g = M.TEMAS[id].mat.concat([M.ONDA]).map((m, i) => ({ ...m, s: i * 17 + 3 + id.length * 100 })), n = g.length; M.CLIMA_ORD.forEach((c, k) => M.CLIMAS[c].mat.forEach((m, i) => { g[n + k * 6 + i] = { ...m, s: 900 + k * 60 + i * 17 }; })); return { g, n }; };
+    const listaMat = id => { const g = M.TEMAS[id].mat.concat([M.ONDA]).map((m, i) => ({ ...m, s: i * 17 + 3 + id.length * 100 })), n = g.length; M.CLIMA_ORD.forEach((c, k) => M.climaTema(id, c).mat.forEach((m, i) => { g[n + k * 6 + i] = { ...m, s: 900 + k * 60 + i * 17 }; })); return { g, n }; }, N4 = M.CLIMA_ORD.length;
+    // sb: domínios sombrios que já têm lugar na pilha, na ordem em que chegaram. Só os usados ocupam a placa
     function pilhaDe(id, us) {
-      const cl = !!us && us.some(z => z); let P = cacheMat[id]; if (!P || (cl && !P.cl)) { const { g, n } = listaMat(id), V = P; P = cacheMat[id] = { ...arrs(cl ? g.length : n), g, n, cl, feito: new Set(), mip: false, base: M.CLIMA_ORD.map((_, k) => n + k * 6) }; if (V) { V.feito.forEach(i => { for (const t of ['cor', 'nor']) passaCamada(V[t], P[t], i); P.feito.add(i); }); gl.deleteTexture(V.cor); gl.deleteTexture(V.nor); } }
-      const falta = []; for (let i = 0; i < P.n; i++) if (!P.feito.has(i)) falta.push(i); if (cl) us.forEach((z, k) => { if (z) for (let i = 0; i < 6; i++) if (!P.feito.has(P.n + k * 6 + i)) falta.push(P.n + k * 6 + i); }); return [P, falta];
+      const cl = !!us && us.some(z => z); let P = cacheMat[id]; const novos = us ? M.SOMBRA_ORD.map((_, k) => k).filter(k => us[N4 + k] && !(P && P.sb.includes(k))) : []; if (!P || (cl && !P.cl) || novos.length) { const { g, n } = listaMat(id), V = P, sb = (V ? V.sb : []).concat(novos), n4 = g.length; sb.forEach((k, j) => M.CLIMAS[M.SOMBRA_ORD[k]].mat.forEach((m, i) => { g[n4 + j * 6 + i] = { ...m, s: 1300 + k * 60 + i * 17 }; })); P = cacheMat[id] = { ...arrs(cl ? g.length : n), g, n, cl, sb, feito: new Set(), mip: false, base: M.CLIMA_ORD.map((_, k) => n + k * 6).concat(M.SOMBRA_ORD.map((_, k) => sb.includes(k) ? n4 + sb.indexOf(k) * 6 : 0)) }; if (V) { V.feito.forEach(i => { for (const t of ['cor', 'nor']) passaCamada(V[t], P[t], i); P.feito.add(i); }); gl.deleteTexture(V.cor); gl.deleteTexture(V.nor); } }
+      const falta = []; for (let i = 0; i < P.n; i++) if (!P.feito.has(i)) falta.push(i); if (cl) us.forEach((z, k) => { if (z) for (let i = 0; i < 6; i++) if (!P.feito.has(P.base[k] + i)) falta.push(P.base[k] + i); }); return [P, falta];
     }
     function materiais(id, us) { const [P, falta] = pilhaDe(id, us); if (falta.length) { faz(P, falta.map(i => [P.g[i], i])); falta.forEach(i => P.feito.add(i)); P.mip = false; } if (!P.mip) { mips(P); P.mip = true; } return P; }
+    // o cenário trocou alguns materiais (outro plano do multiverso): só as camadas diferentes são refeitas
+    eu.outroTema = id => { const P = cacheMat[id]; if (!P) return; listaMat(id).g.forEach((m, i) => { if (JSON.stringify(m) !== JSON.stringify(P.g[i])) { P.g[i] = m; P.feito.delete(i); } }); };
     // um passo da pilha: uma camada por vez, e no fim as versões reduzidas. Devolve se fez alguma coisa
     eu.adianta = (id = eu.tema) => { if (D && D.m && id === eu.tema) clima(); const [P, falta] = pilhaDe(id, D && id === eu.tema ? D.us : null); if (falta.length) { faz(P, [[P.g[falta[0]], falta[0]]]); P.feito.add(falta[0]); P.mip = false; return true; } if (!P.mip) { mips(P); P.mip = true; return true; } return false; };
     const calma = async () => { const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let t = 0; t < 1600; t++) { await new Promise(r => setTimeout(r, 16)); if (gl.clientWaitSync(f, 0, 0) !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(f); };
@@ -282,17 +299,21 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     function faz({ cor, nor }, l) {
       const tmp = alvo([tex(TT, TT, ext ? gl.RGBA32F : gl.RGBA16F, gl.NEAREST)]), fb = gl.createFramebuffer(); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
       l.forEach(([m, i]) => {
-        usa(receita(m.t)); vai(tmp); poe({ uT: [TT, TT], uS: m.s, uC: m.c.flatMap(M.hex), uP: m.p }); cheia();
+        usa(receita(m.t)); vai(tmp); poe({ uT: [TT, TT], uS: m.s, uC: m.c.flatMap(M.hex), uP: m.p, uB: m.b || 0 }); cheia();
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, tmp.fb);
         gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, fb); gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, cor, 0, i); gl.drawBuffers([gl.COLOR_ATTACHMENT0]);
         usa('copia'); poe({ uX: tmp.ts[0] }); gl.viewport(0, 0, TT, TT); cheia();
         gl.framebufferTextureLayer(gl.DRAW_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, nor, 0, i);
-        usa('normalTex'); poe({ uX: tmp.ts[0], uF: m.t === 11 ? 9 : m.t === 0 ? 1.3 : m.t === 7 ? 2.1 : 1.9 }); cheia();
+        usa('normalTex'); poe({ uX: tmp.ts[0], uF: m.f ? m.f * 1.9 : m.t === 11 ? 9 : m.t === 0 ? 1.3 : m.t === 7 ? 2.1 : 1.9 }); cheia();
       });
       solta(tmp); gl.deleteFramebuffer(fb);
     }
     const pilha = lista => { const P = arrs(lista.length); faz(P, lista.map((m, i) => [m, i])); mips(P); return P; };
     prog('copia', VS_TELA, CAB + 'uniform sampler2D uX; out vec4 o; void main(){ o=texelFetch(uX,ivec2(gl_FragCoord.xy),0); o.a=floor(o.a)/4095.; }');
+    // materiais a mais (js/materiais-gl.js): só gastam quando o mapa os usa
+    const mat = eu.mat = M.MatMotor(eu, gl, { prog, progs, usa, poe, vai, tex, alvo, solta, faz, arrs, mips, passaCamada, receita, cheia });
+    const casas = eu.casas = M.CasasGL(eu, gl, { prog, usa, poe, vai, tex, alvo, solta, cheia }); let jC = null; // casas de js/casas.js, desenhadas da malha em vez da folha
+    mat.pele = () => { if (!D) return; const r = { x0: 0, y0: 0, x1: D.lx, y1: D.ay }; if (D.m.pele) eu.mexidos.push(r); if (eu.ouve) eu.ouve(r); }; // a folha guardada do modo leve também refaz
     // miniatura de um material, para os botões de terreno
     eu.amostra = (id, k, n, cl) => { const so = cl && M.CLIMAS[cl].mat[k], m = so ? pilha([{ ...so, s: 900 + k * 17 }]) : materiais(id, D && eu.tema === id ? D.us : null), a = alvo([tex(n, n, gl.RGBA8)]); usa('amostra'); vai(a); gl.disable(gl.BLEND); poe({ uC: m.cor, uN: m.nor, uK: so ? 0 : k, uT: n }); cheia(); if (so) { gl.deleteTexture(m.cor); gl.deleteTexture(m.nor); } const d = new Uint8ClampedArray(n * n * 4); gl.readPixels(0, 0, n, n, gl.RGBA, gl.UNSIGNED_BYTE, d); solta(a); const c = document.createElement('canvas'); c.width = c.height = n; c.getContext('2d').putImageData(new ImageData(d, n, n), 0, 0); return c.toDataURL(); };
     prog('amostra', VS_TELA, CAB + 'uniform sampler2DArray uC,uN; uniform int uK; uniform float uT; out vec4 o; void main(){ vec2 u=gl_FragCoord.xy/uT*.42+.2; vec4 c=texture(uC,vec3(u,uK)),n=texture(uN,vec3(u,uK)); vec2 q=n.xy*2.-1.; float l=.86-dot(q,vec2(.6,.7))*.7; o=vec4(pow(c.rgb,vec3(.86))*l*mix(.7,1.,n.z)*1.12,1.); }');
@@ -306,7 +327,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     eu.carregaPecas = async (id, pac) => {
       if (pacotes[id]) return pacotes[id];
       const [c, r, b] = await Promise.all([pac.cor, pac.relevo, pac.brilho].map(abreImg));
-      const P = { l: pac.larg, a: pac.alt, d: pac.densidade, cor: texImg(c), rel: texImg(r), bri: texImg(b), img: { c, r, b }, fino: await miudo(c, 16 / pac.densidade), por: {}, fam: {}, lista: pac.pecas };
+      const P = { l: pac.larg, a: pac.alt, d: pac.densidade, cor: texImg(c), rel: texImg(r), bri: texImg(b), img: { c, r, b }, fino: pac.leve ? { k: 16 / pac.densidade, i: await createImageBitmap(c) } : await miudo(c, 16 / pac.densidade), leve: !!pac.leve, por: {}, fam: {}, lista: pac.pecas };
       // cor média do que brilha, para a luz que a peça joga em volta
       const e = 8, cv = document.createElement('canvas'); cv.width = Math.ceil(P.l / e); cv.height = Math.ceil(P.a / e); const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, cv.width, cv.height); const dc = x.getImageData(0, 0, cv.width, cv.height).data; x.globalCompositeOperation = 'copy'; x.drawImage(b, 0, 0, cv.width, cv.height); const db = x.getImageData(0, 0, cv.width, cv.height).data;
       for (const q of pac.pecas) {
@@ -316,6 +337,27 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
       }
       if (eu.nivel) await calma(); return pacotes[id] = P;
     };
+    /* Primeira abertura (T-074): pecas/<cenario>.leve.js traz a lista e as folhas em miniatura, e o mapa já nasce igual. Quando a folha de verdade chega, ela entra
+       no mesmo pacote, por baixo de quem está desenhando. Uma textura por vez, com folga no meio, para não travar o quadro. */
+    eu.afinaPecas = async (id, pac) => {
+      const P = pacotes[id]; if (!P || !P.leve) return P; const im = []; for (const u of [pac.cor, pac.relevo, pac.brilho]) im.push(await abreImg(u)); const T = []; for (const i of im) { T.push(texImg(i)); await calma(); }
+      const [c, r, b] = im, fino = await miudo(c, 16 / pac.densidade), velhas = [P.cor, P.rel, P.bri]; Object.assign(P, { cor: T[0], rel: T[1], bri: T[2], img: { c, r, b }, fino, leve: false }); for (const q of P.lista) q.minis = null; velhas.forEach(t => gl.deleteTexture(t)); eu.sujaPecas(); return P;
+    };
+    /* Folhas extras de um cenário (domínios sombrios, terrenos especiais, prédios das cidades grandes), coladas por baixo da primeira: quem desenha continua vendo uma folha só.
+       Vira um pacote novo, para o trabalhador recebê-lo inteiro. Se a placa não aguenta a altura, sai o terreno usado há mais tempo; se ainda assim não cabe, ficam as peças comuns.
+       ter: o terreno dono da folha (js/terrenos.js); sem ele, é a dos domínios sombrios */
+    eu.somaPecas = async (id, pac, ter = '') => {
+      const V = pacotes[id], nome = ter || 'sombrios'; if (!V || pac.densidade !== V.d || pac.larg > V.l) return V; const de = V.partes || [{ nome: '', img: V.img, fino: V.fino.i, a: V.a, lista: V.lista }]; if (de.some(p => p.nome === nome)) return V;
+      let fica = de; const cabe = () => fica.reduce((s, p) => s + p.a, 0) + pac.alt <= gl.getParameter(gl.MAX_TEXTURE_SIZE); while (!cabe()) { const v = fica.filter(p => p.ter).sort((a, b) => a.uso - b.uso)[0]; if (!v) return V; fica = fica.filter(p => p !== v); }
+      await eu.carregaPecas(id + '+', pac); const S = pacotes[id + '+'], k = V.fino.k; delete pacotes[id + '+']; const partes = [...fica, { nome, ter, img: S.img, fino: S.fino.i, a: S.a, lista: S.lista, uso: performance.now() }]; for (const q of S.lista) { q.img = S.img; q.som = !ter; if (ter) q.ter = ter; q.y0 = 0; }
+      const N = { ...V, a: partes.reduce((s, p) => s + p.a, 0), soma: partes.some(p => p.nome === 'sombrios'), partes, por: {}, fam: {}, lista: partes.flatMap(p => p.lista) };
+      const cola = (c, meia) => { const w = meia ? V.l >> 1 : V.l, h = meia ? N.a >> 1 : N.a, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h); /* o que já está na placa é copiado dentro dela: subir a folha inteira de novo parava o voo por um ou dois segundos */ const qual = { c: 'cor', r: 'rel', b: 'bri' }[c], fb = gl.createFramebuffer(), ondeV = new Map(); { let u = 0; for (const p of de) { ondeV.set(p, u); u += p.a; } } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); let y = 0; for (const p of partes) { const velho = ondeV.has(p), y0 = velho ? ondeV.get(p) : 0; gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (velho ? V : S)[qual], 0); if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, meia ? y >> 1 : y, 0, meia ? y0 >> 1 : y0, velho ? w : meia ? S.l >> 1 : S.l, meia ? p.a >> 1 : p.a); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, meia ? y >> 1 : y, gl.RGBA, gl.UNSIGNED_BYTE, p.img[c]); y += p.a; } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); return t; };
+      N.cor = cola('c'); N.rel = cola('r'); N.bri = cola('b', true); for (const P of [V, S]) for (const k of ['cor', 'rel', 'bri']) gl.deleteTexture(P[k]);
+      const f = new OffscreenCanvas(V.fino.i.width, Math.round(N.a * k)), g = f.getContext('2d'); let y = 0; for (const p of partes) { g.drawImage(p.fino, 0, y * k); if (p.nome) for (const q of p.lista) { q.y += y - q.y0; q.y0 = y; } y += p.a; for (const q of p.lista) { N.por[q.id] = q; (N.fam[q.familia] = N.fam[q.familia] || []).push(q); } } N.fino = { k, i: await createImageBitmap(f) };
+      pacotes[id] = N; if (eu.sujaPecas) eu.sujaPecas(); return N;
+    };
+    // a folha deste terreno está na placa? Conta como uso, para ela não ser a próxima a sair
+    eu.temFolha = (id, ter) => { const p = pacotes[id] && pacotes[id].partes && pacotes[id].partes.find(p => p.ter === ter); if (p) p.uso = performance.now(); return !!p; };
     eu.pecas = () => pacotes[eu.tema] || null;
 
     // ---------- rede
@@ -337,7 +379,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     eu.confereRede = () => [D.ent, D.e].map(q => { const v = new Float32Array(q.l * q.a * 4); gl.bindFramebuffer(gl.FRAMEBUFFER, q.fb); gl.readPixels(0, 0, q.l, q.a, gl.RGBA, gl.FLOAT, v); return Array.from(v); });
 
     // ---------- dados do mapa
-    let D = null; const ESC = 2;
+    let D = null; const ESC = 2; terr = () => D && D.m && D.m.terrenos && D.m.terrenos.length ? D.m.terrenos : null;
     // o andar de baixo entra como foto, feita na troca: na placa fica pintado um andar só. eu.deBaixo(m) diz qual é
     let B = null, fundos = 0; const nada = tex(1, 1, gl.RGBA8), vao = () => ({ uVao: D.m.z > 0 ? 1 : 0, uBaixo: B ? B.t : nada, uBx: B ? [B.x - D.m.ox, B.y - D.m.oy, B.l, B.a] : [0, 0, 0, 0] });
     const baixo = m => { const b = m.z > 0 && fundos < 3 && eu.deBaixo && eu.deBaixo(m); let n = null; if (b) { fundos++; try { if (!D || D.m !== b || (D.cru && D.cru.length)) eu.mapa(b, false, true); const f = b.z > 0 && b.cj && b.cj.janela ? 22 : 0, z = Math.min(24, 2048 / (Math.max(b.larg, b.alt) + 2 * f)), l = Math.round((b.larg + 2 * f) * z), a = Math.round((b.alt + 2 * f) * z), al = alvo([tex(l, a, gl.RGBA8)]), fz = eu.fantasma; eu.fantasma = null; eu.sujaPecas(); eu.quadro({ x: -f, y: -f, z, l, a }, { hora: b.luz.hora, nevoa: 0, chuva: 0, grade: 0 }, al); eu.fantasma = fz; gl.deleteFramebuffer(al.fb); n = { t: al.ts[0], x: b.ox - f, y: b.oy - f, l: b.larg + 2 * f, a: b.alt + 2 * f }; } finally { fundos--; } } if (B) gl.deleteTexture(B.t.t); B = n; };
@@ -364,7 +406,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
       sobra(x0, y0, x1, y1).forEach(r => { sobe(am(r)); mascara(am(r)); }); D.falta = sobra(f0, g0, f1, g1);
       const P = D.pr, qx = dx / QD, qy = dy / QD, nv = new Float32Array(P.nx * P.ny), nq = nv.slice(), pend = new Set((D.fila || []).map(c => (c[1] - qy) * P.nx + c[0] - qx)); D.fila = [];
       for (let j = 0; j < P.ny; j++) for (let i = 0; i < P.nx; i++) { const k = j * P.nx + i, a = i + qx, b = j + qy, tem = a >= 0 && b >= 0 && a < P.nx && b < P.ny; if (tem) { nv[k] = P.v[b * P.nx + a]; nq[k] = P.quer[b * P.nx + a]; } const X = i * QD, Y = j * QD; if (!tem || (a >= 0 && b >= 0 && pend.has(k)) || D.falta.some(r => r.x0 < X + QD && r.x1 > X && r.y0 < Y + QD && r.y1 > Y)) { D.fila.push([i, j]); if (!tem) nv[k] = nq[k] = 0; } }
-      P.v = nv; P.quer = nq; P.muda = true; D.passo = null; D.c && gl.deleteTexture(D.c.t); D.c = null; D.fase = 0; if (eu.nivel) D.cru = (D.cru || []).map(p => ({ ...p, x0: Math.max(0, p.x0 - dx), x1: Math.min(L, p.x1 - dx), y0: Math.max(0, p.y0 - dy), y1: Math.min(A, p.y1 - dy) })).filter(p => p.x1 > p.x0 && p.y1 > p.y0).concat(pica(D.falta, false)); eu.vez.desliza = !eu.mexidos.length; eu.mexidos = []; eu.vez.mapa++; eu.sujaPecas(); return true;
+      P.v = nv; P.quer = nq; P.muda = true; D.passo = null; D.c && gl.deleteTexture(D.c.t); D.sb && gl.deleteTexture(D.sb.t); D.c = D.sb = null; D.fase = 0; if (eu.nivel) D.cru = (D.cru || []).map(p => ({ ...p, x0: Math.max(0, p.x0 - dx), x1: Math.min(L, p.x1 - dx), y0: Math.max(0, p.y0 - dy), y1: Math.min(A, p.y1 - dy) })).filter(p => p.x1 > p.x0 && p.y1 > p.y0).concat(pica(D.falta, false)); eu.vez.desliza = !eu.mexidos.length; eu.mexidos = []; eu.vez.mapa++; eu.sujaPecas(); return true;
     }
     const mascara = r => { const k = D.m.masc; gl.bindTexture(gl.TEXTURE_2D, D.k.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, D.lx); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, r.x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, r.y0); gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0, gl.RG, gl.UNSIGNED_BYTE, k); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); };
     /* Um passo da fila. foco: em quadrados. Devolve [fase, retângulos] do que ficou diferente, ou nada.
@@ -405,14 +447,14 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     eu.obras = () => !!D && (D.fila.length > 0 || D.pr.v.some((v, k) => v !== D.pr.quer[k])); eu.brumaMedia = () => D.pr.v.reduce((a, b) => a + b, 0) / D.pr.v.length;
     eu.pendente = (x0, y0, x1, y1) => !!D && D.fila.some(([i, j]) => i * QD < x1 && i * QD + QD > x0 && j * QD < y1 && j * QD + QD > y0);
     eu.cruas = () => !!D && !!D.cru && D.cru.length > 0;
-    eu.fila = () => D ? D.fila.length : 0; eu.pronta = l => l ? marca(l, 1) : D.pr.quer.fill(1); eu.termina = () => { let o; while ((o = eu.obra({ x: 0, y: 0 }, 99))) if (o[2]) eu.pronta(o[2]); };
+    eu.fila = () => D ? D.fila.length : 0; eu.pronta = l => l ? marca(l, 1) : D.pr.quer.fill(1); eu.termina = () => { if (D) mat.ja(() => { sujaP = sujaP || mat.falta; instancias(); if (D.m.pele && mat.chao(D.m)) mat.pele(); }); let o; while ((o = eu.obra({ x: 0, y: 0 }, 99))) if (o[2]) eu.pronta(o[2]); };
     // a bruma sai aos poucos; devolve verdadeiro enquanto houver o que fazer
     let tb = 0; eu.assenta = calmo => { if (!D) return false; const P = D.pr, t = performance.now(), dt = Math.min(80, t - tb) / 420; tb = t; let vivo = D.fila.length > 0; for (let k = 0; k < P.v.length; k++) if (P.v[k] !== P.quer[k]) { P.v[k] = calmo ? P.quer[k] : P.v[k] < P.quer[k] ? Math.min(P.quer[k], P.v[k] + dt) : P.quer[k]; P.muda = vivo = true; } if (P.muda) { P.muda = false; gl.bindTexture(gl.TEXTURE_2D, P.t.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, P.nx, P.ny, gl.RED, gl.UNSIGNED_BYTE, Uint8Array.from(P.v, v => v * 255)); } return vivo; };
     eu.bruma = op => ({ uMad: D.pr.t, uBru: [D.pr.nx * QD, D.pr.ny * QD, op.mundo && !op.nitido ? 1 : 0, op.beira || 0] });
     // inteiro: quem chama quer o relevo final já no primeiro desenho
     eu.mapa = (m, desliza, inteiro) => {
       if (desliza && anda(m)) return; baixo(m); eu.vez.desliza = false; eu.vez.mapa++;
-      if (D) { larga(D); if (D.vago) larga(D.vago); [D.c, D.pr.t].filter(Boolean).forEach(t => gl.deleteTexture(t.t)); [D.ent, D.r0, D.r1].forEach(solta); }
+      if (D) { larga(D); if (D.vago) larga(D.vago); [D.c, D.sb, D.pr.t].filter(Boolean).forEach(t => gl.deleteTexture(t.t)); [D.ent, D.r0, D.r1].forEach(solta); }
       const l = m.l, a = m.a; D = { m, l, a_: a, lx: l, ay: a, fila: [], falta: [], fase: 1, pr: pontos(m, 1), ...crus(l, a, !!m.masc), ...feitos(l, a) };
       // máscara: vermelho = já aberto, verde = lugar fechado (luz de dentro)
       const k = m.masc; gl.bindTexture(gl.TEXTURE_2D, D.k.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, k ? l : 1, k ? a : 1, gl.RG, gl.UNSIGNED_BYTE, k || new Uint8Array([255, m.tipo === 'dentro' ? 255 : 0]));
@@ -424,10 +466,10 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     };
     // ambiente do mapa: sobe de novo sempre que o mapa troca a lista
     function clima() {
-      const m = D.m; if (D.c && D.deC === m.clima) return; if (D.c) gl.deleteTexture(D.c.t); const c = m.clima, l = c ? m.larg * M.POR_C : 1, a = c ? m.alt * M.POR_C : 1; D.c = tex(l, a, gl.RGBA8); D.deC = c; D.us = M.climasUsados(m);
-      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, l, a, gl.RGBA, gl.UNSIGNED_BYTE, c || new Uint8Array(4));
+      const m = D.m; if (D.c && D.deC === m.clima && D.deS === m.sombra) return; if (D.c) gl.deleteTexture(D.c.t); if (D.sb) gl.deleteTexture(D.sb.t); const c = m.clima, l = c ? m.larg * M.POR_C : 1, a = c ? m.alt * M.POR_C : 1; D.c = tex(l, a, gl.RGBA8); D.deC = c; D.us = M.climasUsados(m); const b = D.deS = m.sombra, bl = b ? m.larg * M.POR_C : 1, ba = b ? m.alt * M.POR_C : 1; D.sb = tex(bl, ba, gl.RG8, gl.NEAREST); if (b) D.us = D.us.concat(M.sombrasUsadas(m));
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.bindTexture(gl.TEXTURE_2D, D.c.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, l, a, gl.RGBA, gl.UNSIGNED_BYTE, c || new Uint8Array(4)); gl.bindTexture(gl.TEXTURE_2D, D.sb.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, bl, ba, gl.RG, gl.UNSIGNED_BYTE, b || new Uint8Array(2));
     }
-    eu.suja = r => { if (!D) return; const t = { x0: 0, y0: 0, x1: D.lx, y1: D.ay }; r = r || t; r = { x0: Math.max(0, Math.floor(r.x0)), y0: Math.max(0, Math.floor(r.y0)), x1: Math.min(D.lx, Math.ceil(r.x1)), y1: Math.min(D.ay, Math.ceil(r.y1)) }; if (r.x1 <= r.x0 || r.y1 <= r.y0) return; eu.mexidos.push(r); if (eu.ouve) eu.ouve(r); if (eu.mexidos.length > 40) eu.mexidos = [M.junta(eu.mexidos)]; const s = D.sujo; D.sujo = s ? { x0: Math.min(s.x0, r.x0), y0: Math.min(s.y0, r.y0), x1: Math.max(s.x1, r.x1), y1: Math.max(s.y1, r.y1) } : r; };
+    eu.suja = r => { if (!D) return; mat.versao++; const t = { x0: 0, y0: 0, x1: D.lx, y1: D.ay }; r = r || t; r = { x0: Math.max(0, Math.floor(r.x0)), y0: Math.max(0, Math.floor(r.y0)), x1: Math.min(D.lx, Math.ceil(r.x1)), y1: Math.min(D.ay, Math.ceil(r.y1)) }; if (r.x1 <= r.x0 || r.y1 <= r.y0) return; eu.mexidos.push(r); if (eu.ouve) eu.ouve(r); if (eu.mexidos.length > 40) eu.mexidos = [M.junta(eu.mexidos)]; const s = D.sujo; D.sujo = s ? { x0: Math.min(s.x0, r.x0), y0: Math.min(s.y0, r.y0), x1: Math.max(s.x1, r.x1), y1: Math.max(s.y1, r.y1) } : r; };
     eu.sujaLuz = () => { if (D) D.luzSuja = true; };
     function sobe(r) { D.vH = (D.vH || 0) + 1;
       const m = D.m, w = r.x1 - r.x0, h = r.y1 - r.y0, lin = (t, f, ty, dados) => { gl.bindTexture(gl.TEXTURE_2D, t.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, D.lx); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, r.x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, r.y0); gl.texSubImage2D(gl.TEXTURE_2D, 0, r.x0, r.y0, w, h, f, ty, dados); gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); };
@@ -467,18 +509,18 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     // ---------- instâncias
     const bufP = gl.createBuffer(), bufS = gl.createBuffer(), bufL = gl.createBuffer(), vaoP = gl.createVertexArray(), vaoS = gl.createVertexArray(), vaoL = gl.createVertexArray();
     const attr = (vao, buf, ns) => { gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); const st = ns.reduce((a, b) => a + b) * 4; let o = 0; ns.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, st, o); gl.vertexAttribDivisor(i, 1); o += n * 4; }); };
-    attr(vaoP, bufP, [4, 4, 4, 4]); attr(vaoS, bufS, [4]); attr(vaoL, bufL, [4, 4]);
-    let I = { chato: 0, pe: 0, seg: 0, luz: 0 }, sujaP = true; eu.sujaPecas = () => { sujaP = true; eu.vez.pecas++; };
+    attr(vaoP, bufP, [4, 4, 4, 4, 1]); attr(vaoS, bufS, [4]); attr(vaoL, bufL, [4, 4]);
+    let I = { chato: 0, pe: 0, seg: 0, tapa: 0, mur: 0, luz: 0 }, sujaP = true; eu.sujaPecas = () => { sujaP = true; eu.vez.pecas++; };
     function instancias() {
-      if (!sujaP) return; sujaP = false; const P = pacotes[eu.tema], m = D.m, T = M.TEMAS[eu.tema]; const seg = [], ch = [], pe = [], lu = [];
-      const poePeca = (q, x, y, g, e, f, tom, fantasma) => { const L = q.chato ? ch : pe, t = tom || 0; const r = M.Sorte(((x + m.ox) * 971 + (y + m.oy) * 1373 | 0) + 5), v = q.grupo === 'natureza' ? .07 : .03; const k = .5 * (1 + (r() - .5) * v * 2), kr = k * (1 + (r() - .5) * v), kb = k * (1 + (r() - .5) * v);
-        L.push([q.chato ? 0 : q.altura * e + (fantasma ? 99 : 0), x, y, g, e, q.x, q.y, q.w, q.h, q.altura, f ? -1 : 1, q.chato ? 1 : 0, t, kr, k, kb, fantasma ? .6 : 1]);
-        if (q.emite) { const c = Math.cos(g), s = Math.sin(g), ex = q.emite.x * e * (f ? -1 : 1), ey = q.emite.y * e, mi = e < .55 ? e : 1; const raio = (2.6 + q.emite.f * 1.8) * Math.sqrt(e) + (Math.max(q.lx, q.ly) > 3.5 ? Math.max(q.lx, q.ly) * .45 * mi : 0); lu.push(x + c * ex - s * ey, y + s * ex + c * ey, raio, Math.max(.9, Math.min(2.4, q.altura * e + .5)), ...q.emite.c.map(z => z * q.emite.f * (mi < 1 ? .5 : 1)), Math.max(q.lx, q.ly) * e * .5); } };
-      for (const w of m.paredes) { if (!w.t) seg.push(w.x1, w.y1, w.x2, w.y2); else if (P) { const f = P.fam[w.t === 1 ? 'porta' : w.t === 2 ? 'janela' : 'porta_aberta']; if (f) { const cx = (w.x1 + w.x2) / 2, cy = (w.y1 + w.y2) / 2, l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1); poePeca(f[0], cx, cy, Math.atan2(w.y2 - w.y1, w.x2 - w.x1), l, false, 0); } } }
-      if (P) { for (const o of M.aVista(m, P)) { const q = P.por[o.p]; if (q) poePeca(q, o.x, o.y, o.g, o.e, o.f, o.c); } if (eu.fantasma) { const o = eu.fantasma, q = P.por[o.p]; if (q) poePeca(q, o.x, o.y, o.g, o.e, o.f, 0, true); } }
-      pe.sort((a, b) => a[0] - b[0]); const tudo = ch.concat(pe), dad = new Float32Array(tudo.length * 16); tudo.forEach((v, i) => dad.set(v.slice(1), i * 16));
-      gl.bindBuffer(gl.ARRAY_BUFFER, bufP); gl.bufferData(gl.ARRAY_BUFFER, dad, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, bufS); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(seg), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, bufL); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lu), gl.DYNAMIC_DRAW);
-      I = { chato: ch.length, pe: pe.length, seg: seg.length / 4, luz: lu.length / 8 };
+      if (jC && jC.ger !== casas.ger) sujaP = true; if (!sujaP) return; sujaP = false; const P = pacotes[eu.tema], m = M.semTetos(M.fora ? M.fora.semDentro(D.m) : D.m, P), T = M.TEMAS[eu.tema]; const seg = [], ch = [], pe = [], lu = [], ca = [], cen = m.cenario || eu.tema; casas.folga();
+      const poePeca = (q, x, y, g, e, f, tom, fantasma, z = 0, o) => { const pe_ = o && M.CASAS.tempele(cen, q) && !M.CASAS.nova(m, o, q) ? M.CASAS.pele(m, o, q).razao : null, L = o && !pe_ && M.CASAS.nova(m, o, q) ? (ca.push({ o, q }), []) : q.chato ? ch : pe; const r = M.Sorte(((x + m.ox) * 971 + (y + m.oy) * 1373 | 0) + 5), v = q.grupo === 'natureza' ? .07 : .03; const k = .5 * (1 + (r() - .5) * v * 2), kr = k * (1 + (r() - .5) * v), kb = k * (1 + (r() - .5) * v);
+        L.push([q.chato ? z : q.altura * e + z + (fantasma ? 99 : 0), x, y, g, e, q.x, q.y, q.w, q.h, q.altura, f ? -1 : 1, q.chato ? 1 : 0, q.grupo !== 'construcoes' && (q.som && !q.ter || q.grupo !== 'rua') ? 0 : q.som && !q.ter ? -1 : 1, ...(pe_ ? pe_.map(v => v * .5) : [kr, k, kb]), fantasma ? .6 : pe_ && M.JEITO_PALHA[q.id] ? 1 + M.JEITO_PALHA[q.id] * 2 : 1, z]);
+        if (q.emite) { const c = Math.cos(g), s = Math.sin(g), ex = q.emite.x * e * (f ? -1 : 1), ey = q.emite.y * e, mi = e < .55 ? e : 1; const raio = (2.6 + q.emite.f * 1.8) * Math.sqrt(e) + (Math.max(q.lx, q.ly) > 3.5 ? Math.max(q.lx, q.ly) * .45 * mi : 0); lu.push(x + c * ex - s * ey, y + s * ex + c * ey, raio, Math.max(.9, Math.min(2.4, q.altura * e + .5)) + z, ...q.emite.c.map(z => z * q.emite.f * (mi < 1 ? .5 : 1)), Math.max(q.lx, q.ly) * e * .5); } };
+      const tapa = mat.separa(m, seg); for (const w of m.paredes) { const lu1 = M.luzMuro(w, m.ox, m.oy); if (lu1) lu.push(...lu1); if (w.t && !w.v && P) { const f = P.fam[w.t === 1 ? 'porta' : w.t === 2 ? 'janela' : 'porta_aberta']; if (f) { const cx = (w.x1 + w.x2) / 2, cy = (w.y1 + w.y2) / 2, l = Math.hypot(w.x2 - w.x1, w.y2 - w.y1); poePeca(f[0], cx, cy, Math.atan2(w.y2 - w.y1, w.x2 - w.x1), l, false, 0); } } }
+      if (P) { for (const o of M.aVista(m, P)) { const q = P.por[o.p]; if (q) poePeca(q, o.x, o.y, o.g, o.e, o.f, o.c, false, o.z || 0, false, o); } if (eu.fantasma) { const o = eu.fantasma, q = P.por[o.p]; if (q) poePeca(q, o.x, o.y, o.g, o.e, o.f, 0, true, o.z || 0, o); } }
+      pe.sort((a, b) => a[0] - b[0]); if (ch.some(v => v[0])) ch.sort((a, b) => a[0] - b[0]); let bx = pe.findIndex(v => v[0] > 2.7); if (bx < 0) bx = pe.length; casas.solta(jC); jC = casas.junta(m, ca); const tudo = ch.concat(pe), dad = new Float32Array(tudo.length * 17); tudo.forEach((v, i) => dad.set(v.slice(1), i * 17));
+      gl.bindBuffer(gl.ARRAY_BUFFER, bufP); gl.bufferData(gl.ARRAY_BUFFER, dad, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, bufS); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tapa.length ? seg.concat(tapa) : seg), gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, bufL); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lu), gl.DYNAMIC_DRAW);
+      I = { chato: ch.length, pe: pe.length, baixas: bx, casas: ca.length, seg: seg.length / 4, tapa: tapa.length / 4, mur: mat.muros, luz: lu.length / 8 };
     }
 
     // ---------- luz do dia
@@ -498,21 +540,23 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
       const g = [tex(l, a, gl.RGBA8), tex(l, a, gl.RGBA16F), tex(l, a, gl.RGBA8)], q4l = Math.ceil(l / 4), q4a = Math.ceil(a / 4), ml = Math.ceil(l / (eu.leve ? 2 : 1)), ma = Math.ceil(a / (eu.leve ? 2 : 1));
       return Q = { l, a, g: alvo(g), seg: alvo([tex(l, a, gl.R16F, gl.NEAREST)]), oc: alvo([tex(ml, ma, gl.RGBA8)]), oc2: alvo([tex(ml, ma, gl.RGBA8)]), lu: alvo([tex(q4l, q4a, gl.RGBA16F)]), hdr: alvo([tex(l, a, gl.RGBA16F)]), c1: alvo([tex(q4l, q4a, gl.RGBA16F)]), c2: alvo([tex(q4l, q4a, gl.RGBA16F)]) };
     }
-    const HEX3 = h => M.hex(h), cls = M.CLIMA_ORD.map(c => M.CLIMAS[c]);
-    const CL = { uAgC: cls.flatMap(c => c.agua.flatMap(HEX3)), uEsC: cls.flatMap(c => HEX3(c.espuma)), uTopoC: cls.map(c => c.topo), uPoeC: cls.map(c => c.poe), uCob: cls.map(c => c.cobre[0]), uCoC: cls.flatMap(c => HEX3(c.cobre[1])) };
+    const HEX3 = h => M.hex(h), US = M.uniSombra(), corClima = (cls, clT) => ({ uAgC: clT.flatMap(c => c.agua.flatMap(HEX3)), uEsC: clT.flatMap(c => HEX3(c.espuma)), uTopoC: clT.map(c => c.topo), uPoeC: clT.map(c => c.poe), uCob: cls.map(c => c.cobre[0]), uCoC: cls.flatMap(c => HEX3(c.cobre[1])) });
+    let CL = null, deQuem; const CLde = () => { const T = M.TEMAS[eu.tema]; if (!CL || deQuem !== T) { deQuem = T; const cls = M.CLIMA_ORD.map(c => M.climaTema(eu.tema, c)); CL = corClima(cls, cls.concat(M.SOMBRA_ORD.map(c => M.CLIMAS[c]))); } return CL; };
     // terreno, tapetes, muros e peças em camadas: cor, relevo e brilho
-    function camadas(q, V, z, tempo, soChao) {
+    let fora = null; function camadas(q, V, z, tempo, soChao) {
       const T = M.TEMAS[eu.tema], mat = materiais(eu.tema, D.us), m = D.m, P = pacotes[eu.tema], MT = [m.larg, m.alt], sem = m.semNum % 9973, S = [q.l, q.a], nor = D.nor.ts[0];
-      const com = { uV: V, uZ: z, uM: MT, uT2: S, uSem: sem, uT: tempo, uO: [m.ox, m.oy], uK: D.k, uCli: D.c, uTemC: D.us.some(z => z) ? 1 : 0, ...vao() };
-      gl.disable(gl.BLEND); usa('terreno'); vai(q.g); poe({ ...com, uR: nor, uA: D.a, uB: D.b, uC: mat.cor, uN: mat.nor, uDobra: T.dobra, uNeve: T.neve, uAg: T.agua.flatMap(HEX3), uEsp: HEX3(T.espuma), uOnda: T.ondas, uBC: mat.base, ...CL }); cheia();
+      const com = { uV: V, uZ: z, uM: MT, uT2: S, uSem: sem, uT: tempo, uO: [m.ox, m.oy], uK: D.k, uCli: D.c, uTemC: D.us.some(z => z) ? 1 : 0, uSom: D.sb, uTemS: D.us.length > N4 ? 1 : 0, ...US, ...vao() };
+      gl.disable(gl.BLEND); const PL = m.pele && eu.mat.chao(m); usa(PL ? 'terrenoP' : 'terreno'); vai(q.g); poe({ ...com, ...(PL || {}), uR: nor, uA: D.a, uB: D.b, uC: mat.cor, uN: mat.nor, uDobra: T.dobra, uNeve: T.neve, uAg: T.agua.flatMap(HEX3), uEsp: HEX3(T.espuma), uOnda: T.ondas, uBC: mat.base, ...CLde() }); cheia();
       gl.enable(gl.BLEND); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      const pecas = (ini, n) => { if (!n || !P) return; usa('peca'); vai(q.g); poe({ ...com, uF: [P.l, P.a], uD: P.d, uR: nor, uCor: P.cor, uRel: P.rel, uBri: P.bri, uCob: CL.uCob, uCoC: CL.uCoC }); gl.bindVertexArray(vaoP); gl.bindBuffer(gl.ARRAY_BUFFER, bufP); [0, 1, 2, 3].forEach(i => gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 64, ini * 64 + i * 16)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
+      const pecas = (ini, n) => { if (!n || !P) return; usa('peca'); vai(q.g); poe({ ...com, uF: [P.l, P.a], uD: P.d, uR: nor, uCor: P.cor, uRel: P.rel, uBri: P.bri, uCob: CLde().uCob, uCoC: CLde().uCoC, uPe: M.tintaPeca(M.TEMAS[eu.tema]) }); gl.bindVertexArray(vaoP); gl.bindBuffer(gl.ARRAY_BUFFER, bufP); [0, 1, 2, 3, 4].forEach(i => gl.vertexAttribPointer(i, i < 4 ? 4 : 1, gl.FLOAT, false, 68, ini * 68 + i * 16)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); };
       pecas(0, I.chato); if (soChao) { gl.disable(gl.BLEND); return com; }
-      if (I.seg) {
-        vai(q.seg); gl.clearColor(9, 9, 9, 9); gl.clear(gl.COLOR_BUFFER_BIT); usa('seg'); poe({ ...com, uRaio: 1.4 }); gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaoS); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.seg); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-        usa('parede'); vai(q.g); const w = T.parede; poe({ ...com, uS: q.seg.ts[0], uR: nor, uC: mat.cor, uN: mat.nor, uEsp: w.esp, uAlt: w.alt, uNeon: w.neon ? 1 : 0, uNe: (w.neon || ['#000000', '#000000']).flatMap(HEX3), uPasso: 0 }); cheia(); poe({ uPasso: 1 }); cheia();
+      if (I.seg || I.mur) {
+        vai(q.seg); gl.clearColor(9, 9, 9, 9); gl.clear(gl.COLOR_BUFFER_BIT); usa('seg'); poe({ ...com, uRaio: 1.4 }); gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaoS); const campo = n => { if (n) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); gl.blendEquation(gl.FUNC_ADD); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }; campo(I.seg + I.tapa);
+        usa('parede'); vai(q.g); const w = T.parede; poe({ ...com, uS: q.seg.ts[0], uR: nor, uC: mat.cor, uN: mat.nor, uEsp: w.esp, uAlt: w.alt, uNeon: w.neon ? 1 : 0, uNe: (w.neon || ['#000000', '#000000']).flatMap(HEX3), uPasso: 0 }); cheia();
+        // com material novo, a sombra no chão é de todos, e cada um tem o seu corpo
+        if (I.tapa && I.seg) { vai(q.seg); gl.clear(gl.COLOR_BUFFER_BIT); usa('seg'); gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaoS); campo(I.seg); usa('parede'); vai(q.g); } if (I.seg) { poe({ uPasso: 1 }); cheia(); } if (I.mur) eu.mat.desenha(com, w, nor);
       }
-      pecas(I.chato, I.pe); gl.disable(gl.BLEND);
+      if (jC) { pecas(I.chato, I.baixas); casas.cima(jC, q, com, { uR: nor, uCob: CLde().uCob, uCoC: CLde().uCoC, uPe: M.tintaPeca(M.TEMAS[eu.tema]), uNoi: eu.noite || 0 }); pecas(I.chato + I.baixas, I.pe - I.baixas); } else pecas(I.chato, I.pe); gl.disable(gl.BLEND); if (M.fora) { if (!fora) fora = M.fora.naDeCima({ gl, prog, usa, poe, vai }); fora(q, com, m, mat, CLde(), eu.L ? eu.L.noite : 0); }
       return com;
     }
     // só as camadas, sem luz: é o que a vista inclinada veste
@@ -521,21 +565,21 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
       camadas(Qg, [v.x, v.y], v.z, 0, soChao); return Qg.g.ts;
     };
     eu.atual = () => D && D.m;
-    eu.dentro = () => ({ alt: D.alt.ts[0], mat: materiais(eu.tema, D.us), masc: D.k, clima: D.c, usa: D.us, cobre: { uCob: CL.uCob, uCoC: CL.uCoC }, liso: ALTA === gl.R16F || !!gl.getExtension('OES_texture_float_linear') });
+    eu.dentro = () => ({ alt: D.alt.ts[0], mat: materiais(eu.tema, D.us), masc: D.k, clima: D.c, usa: D.us, cobre: { uCob: CLde().uCob, uCoC: CLde().uCoC, uPe: M.tintaPeca(M.TEMAS[eu.tema]), uSom: D.sb, uTemS: D.us.length > N4 ? 1 : 0, ...US }, liso: ALTA === gl.R16F || !!gl.getExtension('OES_texture_float_linear') });
     /* v: {x,y} canto alto-esquerdo em quadrados, z: px por quadrado, l,a: px; destino null = tela */
     eu.quadro = (v, op, destino) => {
-      clima(); const T = M.TEMAS[eu.tema], A = T.arte, m = D.m; const L = eu.luz(T, op.hora, false), Ld = eu.luz(T, op.hora, true); const kL = L.dir.join(); if (!eu.L || eu.kL !== kL) { eu.kL = kL; D.luzSuja = true; } eu.L = L;
+      clima(); const T = M.TEMAS[eu.tema], A = T.arte, m = D.m; const L = eu.luz(T, op.hora, false), Ld = eu.luz(T, op.hora, true); const kL = L.dir.join(); if (!eu.L || eu.kL !== kL) { eu.kL = kL; D.luzSuja = true; } eu.L = L; eu.noite = L.noite;
       relevo(L); if (!destino && !eu.guiado) { const o = eu.obra({ x: v.x + v.l / v.z / 2, y: v.y + v.a / v.z / 2 }, eu.nivel ? 1 : 2); if (o && o[2]) eu.pronta(o[2]); } instancias();
       const mg = Math.ceil(Math.min(2.2 * v.z, op.janela ? 330 : 180)), l = v.l + 2 * mg, a = v.a + 2 * mg, q = alvos(l, a), V = [v.x - mg / v.z, v.y - mg / v.z], com = camadas(q, V, v.z, op.tempo || 0, false);
       const [g0, g1, g2] = q.g.ts;
-      usa('oclusao'); vai(q.oc); poe({ ...com, uG1: g1, uSL: D.som.ts[0], uL: L.dir, uAlc: l / q.oc.l }); cheia();
+      usa('oclusao'); vai(q.oc); poe({ ...com, uG1: g1, uSL: D.som.ts[0], uL: L.dir, uAlM: Math.max(7, M.fora ? M.fora.alto(m, true) : 0), uAlc: l / q.oc.l, uSs: op.sombra === undefined ? 1 : op.sombra }); cheia();
       usa('borra'); vai(q.oc2); poe({ uX: q.oc.ts[0] }); cheia();
       usa('luz'); vai(q.lu); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); if (I.luz) { gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); poe({ ...com, uG1: g1 }); gl.bindVertexArray(vaoL); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, I.luz); gl.disable(gl.BLEND); }
       usa('clarao'); vai(q.c1); poe({ uG0: g0, uG2: g2, uEm: L.em }); cheia();
       const br = M.lim(v.z * .016, .35, 2.2); for (let k = 0; k < 2; k++) { const e = br * (k ? 2.6 : 1); usa('gauss'); vai(q.c2); poe({ uX: q.c1.ts[0], uD: [e, 0] }); cheia(); vai(q.c1); poe({ uX: q.c2.ts[0], uD: [0, e] }); cheia(); }
       usa('ilumina'); vai(q.hdr); poe({ ...com, uG0: g0, uG1: g1, uG2: g2, uOc: q.oc2.ts[0], uLa: q.lu.ts[0], uCl: q.c1.ts[0], uL: L.dir, uSF: L.sol, uCF: L.ceu, uSD: Ld.sol, uCD: Ld.ceu, uLp: [L.lamp, Ld.lamp], uEm: L.em, uMol: A.molhado, uRef: 2.4 * v.z / q.a }); cheia();
       usa('final'); vai(destino || null); if (!destino) gl.viewport(0, 0, v.l, v.a);
-      const pn = op.pincel; poe({ ...com, uX: q.hdr.ts[0], uG0: g0, uG1: g1, uG2: g2, uCl: q.c1.ts[0], uMarg: [mg, mg], uTela: [v.l, v.a], uJan: op.janela || [0, 0, v.a], uVira: destino ? 0 : 1, uTin: HEX3(A.tinta), uSo: HEX3(A.sombra), uBr: HEX3(A.brilho), uNc: HEX3(T.nevoaCor), uNev: op.nevoa || 0, uChuva: op.chuva || 0, uNoite: L.noite, uAr: [A.traco, A.hachura, 0, 0], uAs: [A.sat, A.contraste, A.grao, op.mundo ? 0 : A.vinheta], uGr: [op.grade || 0, op.gradeForca || .3, 0, 0], uGc: HEX3(A.tinta), uPin: pn ? [pn.x, pn.y, pn.r, pn.ativo ? 1 : 0] : [0, 0, 0, 0], uPc: pn ? HEX3(pn.cor || '#ffffff') : [1, 1, 1], uL: L.dir, uFundo: HEX3(op.fundo || '#14120f'), uMk: m.masc ? 1 : 0, ...eu.bruma(op), uPap: op.papel || 0, uLin: HEX3(op.linha || '#6a5c44') }); cheia();
+      const pn = op.pincel; poe({ ...com, uX: q.hdr.ts[0], uG0: g0, uG1: g1, uG2: g2, uCl: q.c1.ts[0], uMarg: [mg, mg], uTela: [v.l, v.a], uJan: op.janela || [0, 0, v.a], uVira: destino ? 0 : 1, uTin: HEX3(A.tinta), uSo: HEX3(A.sombra), uBr: HEX3(A.brilho), uNc: HEX3(T.nevoaCor), uNev: op.nevoa || 0, uChuva: op.chuva || 0, uNoite: L.noite, uArS: destino && !op.janela ? 0 : 1, uAr: [A.traco, A.hachura, 0, 0], uAs: [A.sat, A.contraste, A.grao, op.mundo ? 0 : A.vinheta], uGr: [op.grade || 0, op.gradeForca || .3, 0, 0], uGc: HEX3(A.tinta), uPin: pn ? [pn.x, pn.y, pn.r, pn.ativo ? 1 : 0] : [0, 0, 0, 0], uPc: pn ? HEX3(pn.cor || '#ffffff') : [1, 1, 1], uL: L.dir, uFundo: HEX3(op.fundo || '#14120f'), uMk: m.masc ? 1 : 0, ...eu.bruma(op), uPap: op.papel || 0, uLin: HEX3(op.linha || '#6a5c44') }); cheia();
     };
 
     // ---------- retrato: desenha fora da tela e devolve os pontos, para o mundo colar como ladrilho

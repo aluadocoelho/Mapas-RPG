@@ -19,7 +19,7 @@ float fbg(vec2 x,int o,float g,int s){ float a=1.,r=0.,t=0.; for(int k=0;k<o;k++
   const RECEITA = t => `#version 300 es
 #define TIPO ${t}
 precision highp float; precision highp int;
-out vec4 o; uniform vec2 uT; uniform int uS; uniform vec3 uC[4]; uniform vec4 uP;
+out vec4 o; uniform vec2 uT; uniform int uS; uniform vec3 uC[4]; uniform vec4 uP; uniform float uB; // uB: brilho de polido dos materiais novos
 ${M.GLSL_RUIDO}
 // voronoi periódico: x=F1 y=F2-F1(borda) z=sorteio da célula
 vec4 vor(vec2 u,int per,float jit,int s){ vec2 x=u*float(per); ivec2 i=ivec2(floor(x)); vec2 f=fract(x); float a=9.; vec2 mr=vec2(0),mo=vec2(0); float id=0.;
@@ -27,7 +27,7 @@ vec4 vor(vec2 u,int per,float jit,int s){ vec2 x=u*float(per); ivec2 i=ivec2(flo
   float b=9.; for(int y=-2;y<=2;y++)for(int k=-2;k<=2;k++){ vec2 g=mo+vec2(k,y); vec2 r=g+.5+(h2(pm(i+ivec2(g),per),s)-.5)*jit-f; if(dot(mr-r,mr-r)>1e-4) b=min(b,dot(.5*(mr+r),normalize(r-mr))); }
   return vec4(sqrt(a),b,id,mr.x+mr.y); }
 vec3 rampa(float t){ t=clamp(t,0.,1.); return t<.5?mix(uC[0],uC[1],smoothstep(0.,1.,t*2.)):mix(uC[1],uC[2],smoothstep(0.,1.,t*2.-1.)); }
-void main(){ vec2 u=gl_FragCoord.xy/uT; vec3 c=uC[1]; float h=.5,g=0.;
+${t > 19 ? M.AUX_MAIS : ''}void main(){ vec2 u=gl_FragCoord.xy/uT; vec3 c=uC[1]; float h=.5,g=0.,gk=1.;
  float m=fb(u,3,4,uS), m2=fb(u+.37,7,4,uS+20), gr=fb(u,64,2,uS+40);
 #if TIPO==0
 // relva em pinceladas: x=tamanho y=caos z=quanto da cor de destaque w=chão à mostra
@@ -82,7 +82,38 @@ void main(){ vec2 u=gl_FragCoord.xy/uT; vec3 c=uC[1]; float h=.5,g=0.;
 #elif TIPO==11
 // onda da água
   float a=fb(u+(vec2(fb(u,5,3,uS+4),fb(u,5,3,uS+8))-.5)*.12,8,3,uS); float b=1.-abs(fb(u.yx,11,3,uS+9)*2.-1.); h=a*.5+b*.5; c=vec3(h);
+#elif TIPO==12
+// crosta rachada dos domínios sombrios: x=placas por ladrilho y=largura da fresta z=quanto das frestas acende w=força
+  vec2 w=u+(vec2(fb(u,6,4,uS+4),fb(u,6,4,uS+8))-.5)*.13; vec4 a=vor(w,int(uP.x),.95,uS), b=vor(w+.21,int(uP.x)*3,.95,uS+5); float d=fb(u,12,5,uS+3), lar=uP.y*(.45+1.1*m2); float f1=smoothstep(lar*.35,lar*1.5,a.y), f2=smoothstep(0.,.10,b.y);
+  c=rampa(.10+.34*a.z+.20*b.z+.55*(d-.3)); c*=.80+.20*f2; c*=.9+.18*smoothstep(lar,lar+.22,a.y); h=.18+.42*f1*(.7+.3*a.z)+.16*b.z*f2+.22*d; float tem=step(.001,uP.z), ac=smoothstep(.62-uP.z*.42,.74-uP.z*.42,fb(u,4,4,uS+71))*tem; vec3 fogo=mix(uC[3],mix(uC[0]*.35,uC[3],ac),tem); c=mix(fogo,c,f1); g=(1.-f1)*ac*uP.w; c=mix(c,mix(c,uC[3],.35),(1.-smoothstep(lar,lar+.09,a.y))*f1*ac*uP.w);
+#elif TIPO==13
+// bolhas e chapéus: x=por ladrilho y=quantos z=quantos acendem w=força
+  float d=fb(u,9,5,uS+3); c=rampa(.05+.55*d); h=.15+.3*d; float fi=1.-smoothstep(.0,.05,abs(fb(u,7,5,uS+61)-.5)); c=mix(c,uC[2],fi*.35); h+=.1*fi;
+  for(int L=0;L<3;L++){ int per=int(uP.x)+L*7; vec4 v=vor(u+.17*float(L),per,.9,uS+L*9); float r=.16+.26*fract(v.z*53.), tem=step(1.-uP.y*(1.-.2*float(L)),fract(v.z*7.3+.1)), s=tem*(1.-smoothstep(r*.86,r,v.x)), cu=max(1.-v.x/r,0.); vec3 q=rampa(.35+.65*fract(v.z*91.))*(.62+.55*sqrt(cu)); float lu=step(1.-uP.z,fract(v.z*17.7)); q=mix(q,uC[3],lu*smoothstep(.1,.7,cu)); c=mix(c*(1.-.35*tem*smoothstep(r*1.5,r,v.x)),q,s); h=mix(h,.45+.5*sqrt(cu),s); g=mix(g,lu*smoothstep(.0,.6,cu)*uP.w,s); }
+#elif TIPO==14
+// ossada: lascas e ossos compridos. x=por ladrilho y=quantos
+  float d=fb(u,9,5,uS+3); c=mix(uC[3],uC[0],.35+.65*d); h=.12+.25*d;
+  for(int L=0;L<4;L++){ int per=int(uP.x)+L*4; vec2 x=u*float(per); ivec2 i=ivec2(floor(x)); for(int y=-1;y<=1;y++)for(int k=-1;k<=1;k++){ ivec2 q=pm(i+ivec2(k,y),per); if(h1(q,uS+L*7+9)>uP.y) continue; vec2 r=h2(q,uS+L*7),e=x-(vec2(i+ivec2(k,y))+r); float an=h1(q,uS+L*7+3)*6.28; vec2 n=vec2(cos(an),sin(an)); float l=dot(e,n),w=dot(e,vec2(-n.y,n.x)),cp=.30+.42*r.x; w+=l*l*.25*(r.y-.5); float to=smoothstep(cp*.55,cp,abs(l)),la=(.045+.05*r.y)*(1.+1.1*to*to),s=(1.-smoothstep(la*.75,la,abs(w)))*step(abs(l),cp); if(s>0.){ float cu=sqrt(max(0.,1.-w*w/la/la)); c=mix(c,rampa(.35+.5*r.y+.05*float(L))*(.55+.5*cu),s); h=mix(h,.35+.12*float(L)+.2*cu,s); } } }
+#elif TIPO==15
+// paralelepípedo em fiadas, gasto no meio e com terra ou musgo na junta: x=pedras por ladrilho y=fiadas z=musgo w=desalinho
+  vec2 q=u*vec2(uP.x,uP.y); q.y+=(fb(u,4,3,uS+4)-.5)*uP.w; int nx=int(uP.x),ny=int(uP.y); float li=floor(q.y); int l=((int(li)%ny)+ny)%ny; q.x+=.5*mod(float(l),2.)+(h1(ivec2(l,3),uS)-.5)*.5+(fb(u.yx,5,3,uS+6)-.5)*uP.w*.6; float co=floor(q.x); float a0=0.,a1=1.; int c0=((int(co)%nx)+nx)%nx; float x=fract(q.x),ja=(h1(ivec2(c0,l),uS+1)-.5)*.42,jb=(h1(ivec2((c0+1)%nx,l),uS+1)-.5)*.42; int id=c0; if(x<ja){ id=(c0+nx-1)%nx; a0=(h1(ivec2(id,l),uS+1)-.5)*.42-1.; a1=ja; } else if(x>1.+jb){ id=(c0+1)%nx; a0=1.+jb; a1=2.+(h1(ivec2((c0+2)%nx,l),uS+1)-.5)*.42; } else { a0=ja; a1=1.+jb; }
+  float r=h1(ivec2(id,l),uS+2),r2=h1(ivec2(id,l),uS+9); vec2 e=vec2(min(x-a0,a1-x)/uP.x,min(fract(q.y),1.-fract(q.y))/uP.y)*5.; e+=(fb(u,40,3,uS+12)-.5)*.045; float ra=.085,b=ra-length(max(vec2(ra)-e,0.)); b=min(b,min(e.x,e.y)); float s=smoothstep(.022,.045,b),cu=smoothstep(.02,.15,b); float d=fb(u,26,4,uS+7); c=rampa(.10+.46*r+.30*(m2-.5)+.42*(d-.5)); c=mix(c,c*vec3(1.10,.96,.84),step(.72,r2)*.8); c*=.74+.30*cu; vec3 j=mix(uC[3]*(.7+.6*gr),vec3(.27,.31,.13)*(.6+.8*gr),smoothstep(.45,.6,m2)*uP.z); c=mix(j,c,s); h=.12+.10*gr+s*(.22+.34*cu+.20*r)+.10*(d-.5); g=.10*s*cu;
+#elif TIPO==16
+// calçamento em leque: x=leques por ladrilho y=anéis z=brilho de pedra molhada
+  vec2 q=u*vec2(uP.x,uP.x*4.); float D=9.,li=0.; vec2 P=vec2(0.); ivec2 cel=ivec2(0); int nx=int(uP.x); for(int k=0;k<=2;k++){ float ro=floor(q.y)-float(k); float de=.5*mod(ro+64.,2.); float co=floor(q.x-de+.5); vec2 ce=vec2(co+de,ro); vec2 v=vec2(q.x-ce.x,(q.y-ce.y)*.25); if(length(v)<=.5){ D=length(v); P=v; cel=ivec2(((int(co)%nx)+nx)%nx,((int(ro)%(nx*4))+nx*4)%(nx*4)); } }
+  if(D>1.){ D=.5; P=vec2(.5,0.); } float an=uP.y,ri=D/.5*an,i=floor(min(ri,an-.01)); float n=max(1.,floor((i+.5)*2.2+1.)),t=atan(P.y,P.x)/3.14159*n+.5*mod(i,2.); float st=floor(t); vec2 f=vec2(fract(t),fract(min(ri,an-.01))); ivec2 id=cel*17+ivec2(int(i)*5,int(st)); float r=h1(id,uS+2); vec2 e=min(f,1.-f)*vec2((i+.5)/an*.5*3.14159/n,.5/an)/uP.x*5.; e+=(fb(u,44,3,uS+12)-.5)*.03; float b=min(e.x,e.y),s=smoothstep(.014,.034,b),cu=smoothstep(.01,.10,b); float d=fb(u,26,4,uS+7); c=rampa(.14+.46*r+.3*(m2-.5)+.4*(d-.5)); c*=.76+.28*cu; c=mix(uC[3]*(.7+.6*gr),c,s); h=.14+s*(.22+.30*cu+.18*r)+.10*(d-.5); g=uP.z*s*(.35+.65*smoothstep(.45,.62,m));
+#elif TIPO==17
+// pedra portuguesa: lascas brancas com onda preta. x=lascas por ladrilho y=ondas z=junta w=sujeira
+  vec2 w=u+(vec2(fb(u,14,2,uS+4),fb(u,14,2,uS+8))-.5)*.008; vec4 v=vor(w,int(uP.x),.62,uS); vec2 o2=u; float on=fract(o2.y*uP.y+.30*sin(o2.x*6.2832*3.)); float pr=step(abs(on-.5),.13+.08*(v.z-.5)); float s=smoothstep(uP.z*.6,uP.z*2.2,v.y); vec3 cl=rampa(.35+.55*v.z+.2*(m2-.5)),es=uC[3]*(.80+.42*v.z); c=mix(cl,es,pr*.60); c*=.90+.12*smoothstep(uP.z,.3,v.y); c=mix(mix(uC[3],uC[0],.3)*.8,c,s); c*=1.-uP.w*smoothstep(.5,.75,m2); h=.2+s*(.45+.25*v.z)+.06*gr; g=.10*s;
+#elif TIPO==18
+// estrada batida: terra socada, lajota solta afundada, palha e barro. x=lajotas y=palha z=barro
+  float d=fb(u,8,5,uS+3); c=rampa(.22+.55*m*.7+.55*(d-.35)); h=.30+.26*d+.10*gr; float ba=uP.z*smoothstep(.50,.66,fb(u,3,4,uS+44)); c=mix(c,uC[0]*.82,ba*.75); h-=.08*ba; g=ba*.28;
+  for(int L=0;L<2;L++){ vec4 v=vor(u+.02*vec2(m2,d),9+L*12,.9,uS+L*5); float t=step(1.-uP.x*(L==0?.34:.5),v.z),bo=smoothstep(.05,.13,v.y),s=t*bo; float to=fract(v.z*37.); c=mix(c,c*.72,t*(1.-bo)*smoothstep(.0,.05,v.y)); c=mix(c,mix(uC[3],uC[2],to*.55)*(.70+.24*bo+.28*(fb(u,30,3,uS+9)-.5)),s*(L==0?.92:.85)); h=mix(h,.50+.16*to+.12*smoothstep(.1,.35,v.y),s); }
+  for(int L=0;L<2;L++){ int per=26+L*9; vec2 x=u*float(per); ivec2 i=ivec2(floor(x)); for(int y=-1;y<=1;y++)for(int k=-1;k<=1;k++){ ivec2 q=pm(i+ivec2(k,y),per); if(h1(q,uS+L*7+9)>uP.y*smoothstep(.35,.65,m2)) continue; vec2 e=x-(vec2(i+ivec2(k,y))+h2(q,uS+L*7)); float an=h1(q,uS+L*7+3)*6.28; vec2 n=vec2(cos(an),sin(an)); float s=(1.-smoothstep(.025,.06,abs(dot(e,vec2(-n.y,n.x)))))*step(abs(dot(e,n)),.62); c=mix(c,uC[2]*1.16,s*.75); h=mix(h,h+.10,s); } }
+  c*=.90+.20*gr;
 #endif
+${t > 19 ? M.RECEITAS_MAIS[t] : ''}
+ g=max(g,uB*gk);
  // altura e brilho vão juntos no alfa: com uma saída só, a placa não compila duas vezes
  o=vec4(clamp(c,0.,1.),floor(clamp(h,0.,1.)*4095.+.5)+clamp(g,0.,1.)*.98);
 }`;

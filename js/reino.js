@@ -7,7 +7,7 @@ M.parte(function (M) {
   const NOVOS = {
     dnd: [['castelo', 'Castelo', 'Fosso, muralha, pátio e salão do trono'], ['reino', 'Reino', 'Cidades, serras, estradas e fronteiras']],
     cthulhu: [['castelo', 'Abadia', 'Muros altos, claustro e uma sala que ninguém cita'], ['reino', 'Condado', 'Vilas, pântano, estradas e costa']],
-    cyberpunk: [['castelo', 'Fortaleza', 'Muro duplo, torres e sede da corporação'], ['reino', 'Território', 'Metrópoles, enclaves e terra de ninguém']],
+    cyberpunk: [['castelo', 'Fortaleza', 'Sede da corporação: saguão, laboratórios, diretoria e cofre'], ['reino', 'Território', 'Metrópoles, enclaves e terra de ninguém']],
     moderno: [['castelo', 'Quartel', 'Guaritas, alojamentos, pátio e comando'], ['reino', 'Região', 'Cidades, serras, estradas e litoral']]
   };
   const ORDEM = ['aberto', 'habitado', 'castelo', 'mata', 'caminho', 'lago', 'dentro', 'taverna', 'subterraneo', 'reino'];
@@ -72,7 +72,7 @@ M.parte(function (M) {
   // chamada pelo térreo do palácio: põe as escadas e guarda a receita
   M.PARTES.sobePalacio = (o, s) => { const q = plantaPalacio(), p = { id: 'r' + (M.semente(s) >>> 0).toString(36), f: 'palacio', s, cen: 'dnd', x: 30, y: 27, g: 0, l: 60, a: 54, b: 0, op: { sub: 2, sa: .6, mo: .8 }, nomes: niveis(PALACIO, q.nk, 2), ja: [0] }; lancesCorpo(o, p, 0, q.E); q.TO.forEach((z, i) => lancesTorre(o, p, 0, i, z.meio ? 2 : 4, z.u, z.v, z.r)); M.conjunto(o.m).predios.push(p); return p; };
   function plantaCastelo(p) {
-    if (p.f === 'palacio') return plantaPalacio();
+    if (p.f === 'palacio') return plantaPalacio(); if (p.op.mega) return M.MEGATORRE.planta(p);
     const { W, H, ex } = p.op, S = M.Sorte(M.semente(p.s + ' planta')), t = W >= 20 && H >= 16 ? 2 : 1, X0 = MG, Y0 = MG, X1 = MG + W, Y1 = MG + H, I = [X0 + t, Y0 + t, X1 - t, Y1 - t], iw = I[2] - I[0], ih = I[3] - I[1], red = !!REDONDA[p.cen], r = W >= 40 && H >= 28 ? 3.5 : t + .5, g = t > 1 ? [ex - 3.5, Y1 - t - 1, ex + 3.5, Y1 + 1] : null;
     const kh = Math.round(lim(ih * .56, 4, 18)), kw = Math.min(iw >= 30 ? iw - 6 : iw, Math.round(lim(iw * (.7 + p.op.sa * .25), 8, 54))), kx = lim(Math.round(ex - kw / 2), I[0], I[2] - kw), ky = I[1], tres = kh >= 11, d1 = tres ? (kh - 2) >> 1 : kh >= 8 ? kh >> 1 : kh, hw = Math.round(lim(kw * .3, 4, 13)), hx = lim(Math.round(ex - hw / 2), kx + (kw > 12 ? 4 : 3), kx + kw - hw - (kw > 12 ? 4 : 0));
     const grande = kh >= 12 && kw >= 24, nk = grande ? 3 : 2, ew = Math.min(4, hx - kx), E = [{ n: 'a', x0: hx - ew, y0: ky, x1: hx, y1: ky + Math.max(3, d1), de: -1, ate: nk }]; if (kx + kw - hx - hw >= 8 && grande) E.push({ n: 'b', x0: hx + hw, y0: ky, x1: hx + hw + 4, y1: ky + d1, de: 0, ate: nk }); // escadarias
@@ -113,17 +113,18 @@ M.parte(function (M) {
   function fileiras(o, s, f, portas, dx, dy, so, roda) { const q = o.fam(f, 0); if (!q) return; const W = s.x1 - s.x0 - 1.6, H = s.y1 - s.y0 - 2, nx = Math.max(1, Math.floor(W / dx)), ny = Math.max(1, Math.floor(H / dy)); for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const x = s.x0 + .8 + (i + .5) * W / nx, y = s.y0 + 1.2 + (j + .5) * H / ny; if (portas.some(p => Math.hypot(p[0] - x, p[1] - y) < 1.7) || !o.poe(q, x, y, 0)) continue; if (roda) for (let k = 0; k < roda; k++) { const a = k / roda * 6.283 + .4, d = q.lx / 2 + .3; o.poe('cadeira', x + Math.cos(a) * d, y + Math.sin(a) * d, a + PI / 2, { livre: true, fino: true }); } if (so) continue; o.poe('cadeira', x, y + q.ly / 2 + .4, PI, { livre: true, fino: true }); } }
   const recheia = (o, T, s, aj, portas) => { const f = FEITIO[s.t]; if (f && (s.salao || !(T.mob[s.t]))) f(o, s, portas); else mobilia(o, s, lista(T, s.t), aj, portas); };
 
-  function andarCastelo(p, n, pac) {
-    const q = plantaCastelo(p), { t, X0, Y0, X1, Y1, I, g, ex, kx, ky, kw, kh, hx, hw, nk, E, men, TO } = q, T = q.pal ? PALACIO : TEMA[p.cen], C = CAST[p.cen], S = M.Sorte(M.semente(p.s + ' andar ' + n)), aj = { movel: .35 + p.op.mo * .75, ruina: .15, salas: .5 };
-    if (n < 0) return porao(p, n, pac, q, T, S);
-    const m = M.novoMapa({ cenario: p.cen, tipo: 'castelo', semente: p.s + ' ' + n, larg: p.l, alt: p.a }), o = M.obraDentro(m, pac), P = o.P, pl = M.Planta(p.l, p.a), pisoDe = s => s.piso || T.piso[s.t] || 'piso', fora = [], anel = (x, y) => x < I[0] || y < I[1] || x >= I[2] || y >= I[3], evita = [];
+  /* O risco de um andar: salas, portas e janelas, sem móvel nem parede. É barato e serve aos dois lados: o andar por dentro é erguido
+     a partir dele, e o castelo visto por fora (js/castelo-fora.js) tira dele cada porta e cada janela da fachada. */
+  function riscaCastelo(p, n, q, S) {
+    if (q.mega) return M.MEGATORRE.risca(p, n, q, S);
+    const { t, X0, Y0, X1, Y1, I, g, ex, kx, ky, kw, kh, hx, hw, nk, E, men, TO } = q, T = q.pal ? PALACIO : TEMA[p.cen], C = CAST[p.cen], pl = M.Planta(p.l, p.a), anel = (x, y) => x < I[0] || y < I[1] || x >= I[2] || y >= I[3], evita = [];
     for (const e of E) for (const k of [0, 1]) evita.push([e.x0 + (e.x1 - e.x0) * (k ? .74 : .26), e.y0 + 1.35, 1.2]);
     let patio = null, ronda = null, sala = null;
     if (n === 0) { patio = pl.sala(I[0], I[1], I[2], I[3], 'patio', { circ: 2.4, piso: C.patio }); ronda = pl.sala(X0, Y0, X1, Y1, 'ronda', { circ: .5, se: anel, piso: C.chao }); }
     if (n === 1) ronda = pl.sala(X0, Y0, X1, Y1, 'adarve', { circ: .5, se: anel, piso: C.chao, borda: 'ameia' });
     if (n < nk) sala = corpo(pl, q, T, n, S); if (q.pal && n > 0 && n < nk) soPalacio(pl, n, sala);
     if (n === 0) { // anexos encostados na muralha, dos dois lados do pátio
-      const y0 = ky + kh + (kx - I[0] >= 3 ? 1 : 2), y1 = I[3] - 2, L = y1 - y0; let k = 0; if (L >= 5 && I[2] - I[0] >= 26) for (const l of [0, 1]) { const c = L >= 11 ? [y0, y0 + Math.round(L * S.entre(.45, .6)), y1] : [y0, y1]; for (let i = 0; i + 1 < c.length; i++) { const w = c.length > 2 && i ? 4 : 5; pl.sala(l ? I[2] - w : I[0], c[i], l ? I[2] : I[0] + w, c[i + 1], T.anexos[k++ % T.anexos.length], { circ: .1 }); } }
+      const y0 = ky + kh + (kx - I[0] >= 3 ? 1 : 2), y1 = I[3] - 2, L = y1 - y0; let k = 0; if (L >= 5 && I[2] - I[0] >= 26) for (const l of [0, 1]) { const c = L >= 11 ? [y0, y0 + Math.round(L * S.entre(.45, .6)), y1] : [y0, y1]; for (let i = 0; i + 1 < c.length; i++) { const w = c.length > 2 && i ? 4 : 5; pl.sala(l ? I[2] - w : I[0], c[i], l ? I[2] : I[0] + w, c[i + 1], T.anexos[k++ % T.anexos.length], { circ: .1, anexo: true }); } }
     }
     if (n === nk) { pl.sala(kx, ky, kx + kw, ky + kh, 'terraco', { circ: 2, borda: 'ameia' }); for (const e of E) e.sala = pl.sala(e.x0, e.y0, e.x1, Math.min(e.y1, e.y0 + 4), 'escadaria', { circ: .8, esc: e }); if (men) sala = pl.sala(men.x0, men.y0, men.x1, men.y1, p.cen === 'dnd' ? 'laboratorio' : p.cen === 'cthulhu' ? 'secreta' : p.cen === 'moderno' ? 'radio' : 'holo', { circ: .3, men: true }); }
     if (n === nk + 1 && men) sala = pl.sala(men.x0, men.y0, men.x1, men.y1, 'terraco', { circ: 1, borda: 'ameia', men: true });
@@ -133,6 +134,21 @@ M.parte(function (M) {
     if (n === 1 && ronda && !q.pal) { const s = pl.salas.filter(z => z.y0 === ky && !z.salao && z.x1 - z.x0 >= 2 && !z.esc && z.t !== 'adarve'); for (const z of [s[0], s[s.length - 1]]) if (z) pl.vao(Math.floor((z.x0 + z.x1) / 2) + .5, ky, false); }
     pl.liga(S, { extra: n < nk ? 3 : 1, evita, veda: (x, y) => TO.some(z => q.red ? Math.hypot(z.u - x, z.v - y) < z.r + .6 : Math.abs(z.cx[0] + z.la / 2 - x) < z.la / 2 + .3 && Math.abs(z.cx[1] + z.la / 2 - y) < z.la / 2 + .3) }); if (n <= nk) pl.janelas(S, .8, (x, y, v, s) => s.t !== 'escadaria' || true, 3);
     if (n === 0) janelasDoPatio(pl, q, px, S);
+    return { pl, patio, ronda, sala, px };
+  }
+  // um andar da fortaleza do Cyberpunk (js/megatorre.js), com os móveis do tema
+  function andarMega(p, n, pac, q, T, S, aj) {
+    const m = M.novoMapa({ cenario: p.cen, tipo: 'castelo', semente: p.s + ' ' + n, larg: p.l, alt: p.a }), o = M.obraDentro(m, pac), { pl, patio, px } = M.MEGATORRE.risca(p, n, q, S), portas = pl.ergue(o, s => s.piso || T.piso[s.t] || 'piso'), { X0, Y0, X1, Y1, B, ex } = q; lancesCorpo(o, p, n, q.E);
+    if (n === 0) { o.reserva(px, (B[3] + Y1) / 2, 1.6, (Y1 - B[3]) / 2); if (q.H >= 13) for (const s of [-1, 1]) for (const k of [2.6, 4.2]) o.poe('barreira', px + s * k, Y1 - .8, 0, { e: .9 }); }
+    for (const s of pl.salas) if (s.posto) mobilia(o, s, M.moveis('servidor:p cadeira:c'), aj, portas); else if (!['patio', 'terraco', 'sala', 'escadaria'].includes(s.t)) recheia(o, T, s, aj, portas);
+    if (patio) { const livre = (x, y) => pl.em(Math.floor(x), Math.floor(y)) === patio.i, A0 = (X1 - X0) * (Y1 - B[3]); grupos(o, S, T.patio, Math.round(A0 / 46 * (.45 + p.op.mo * .8)), [X0 + .6, B[3], X1 - .6, Y1 - .6], livre, portas); solta(o, S, T.solto.split(' '), Math.round(A0 / 60), [X0 + .5, B[3], X1 - .5, Y1 - .5], (x, y, r) => [[r, r], [-r, r], [r, -r], [-r, -r]].every(([a, b]) => livre(x + a, y + b)), portas); }
+    for (const s of pl.salas) if (s.t === 'terraco') grupos(o, S, T.terraco, Math.round((s.x1 - s.x0) * (s.y1 - s.y0) / 70), [s.x0, s.y0, s.x1, s.y1], (x, y) => pl.em(Math.floor(x), Math.floor(y)) === s.i, portas);
+    m.portaoX = ex; return m;
+  }
+  function andarCastelo(p, n, pac) {
+    const q = plantaCastelo(p), { t, X0, Y0, X1, Y1, I, g, ex, ky, kh, nk, E, men, TO } = q, T = q.pal ? PALACIO : TEMA[p.cen], C = CAST[p.cen], S = M.Sorte(M.semente(p.s + ' andar ' + n)), aj = { movel: .35 + p.op.mo * .75, ruina: .15, salas: .5 };
+    if (n < 0) return porao(p, n, pac, q, T, S); if (q.mega) return andarMega(p, n, pac, q, T, S, aj);
+    const m = M.novoMapa({ cenario: p.cen, tipo: 'castelo', semente: p.s + ' ' + n, larg: p.l, alt: p.a }), o = M.obraDentro(m, pac), pisoDe = s => s.piso || T.piso[s.t] || 'piso', { pl, patio, ronda, px } = riscaCastelo(p, n, q, S);
     const portas = pl.ergue(o, pisoDe); if (n === 0 && C.patio === 'terra') for (let i = 0; i < q.W * q.H / 34; i++) { const x = S.entre(I[0] + 1.5, I[2] - 1.5), y = S.entre(I[1] + 1.5, I[3] - 1.5), s = pl.salas[pl.em(x | 0, y | 0)]; if (s === patio && [[-1.4, 0], [1.4, 0], [0, 1.4], [0, -1.4]].every(([a, b]) => pl.em((x + a) | 0, (y + b) | 0) === patio.i)) o.disco(x, y, S.entre(.5, 1.1), 'mato', .7); }
     // torres: uma sala por andar, com a escada subindo pelo meio, e o terraço no alto
     const topo = nk + 1; TO.forEach((z, i) => {
@@ -186,12 +202,13 @@ M.parte(function (M) {
     const limpa = (x, y) => { m.pecas = m.pecas.filter(z => Math.hypot(z.x - x, z.y - y) > 1.5); }; const at = d => e.x0 + (e.x1 - e.x0) * (M.lance(d) ? .74 : .26); if (n === -1) { limpa(at(-1), e.y0 + 1.35); M.degraus(o, p, 'a', -1, 1, at(-1), e.y0 + 1.35, 0, Math.min(1, (e.x1 - e.x0) / 4)); } if (fixas.some(z => z.x0 === c.x0 && z.t === 'escadaria' && z.y0 === c.y0)) { limpa(c.x0 + 2, c.y0 + 1.5); M.degraus(o, p, 'c', n, n === -1 ? -1 : 1, c.x0 + 2, c.y0 + 1.5); } return m;
   }
   M.PREDIOS = M.PREDIOS || {}; M.PREDIOS.castelo = M.PREDIOS.palacio = { faz: andarCastelo };
+  M.CASTELO = { MG, planta: plantaCastelo, risca: (p, n, q = plantaCastelo(p)) => riscaCastelo(p, n, q, M.Sorte(M.semente(p.s + ' andar ' + n))), nomes: (cen, nk, sub) => niveis(TEMA[cen], nk, sub), ergue: andarCastelo };
 
   K.castelo = (o, aj) => {
     const { S, L, A, m, pac } = o, c = m.cenario, C = CAST[c]; ondula(o, .3, .4); manchas(o);
     const LW = Math.min(L - 3, Math.round(L * .93), 78), LA = Math.min(A - 3, Math.round(A * .93), 58), R = o.casa || [Math.round((L - LW) / 2), Math.round((A - LA) / 2) - 1, Math.round((L + LW) / 2), Math.round((A - LA) / 2) - 1 + LA], W0 = R[2] - R[0], H0 = R[3] - R[1];
     const fosso = C.redonda && aj.agua > .12 && W0 >= 22 && H0 >= 19, i0 = fosso ? (W0 >= 50 ? 5 : 4) : W0 >= 40 ? 2 : 1, X0 = R[0] + i0, Y0 = R[1] + i0, X1 = R[2] - i0, Y1 = R[3] - i0, W = X1 - X0, H = Y1 - Y0; o.achata((R[0] + R[2]) / 2, (R[1] + R[3]) / 2, W0 / 2, H0 / 2, 0, 0);
-    const ex = Math.floor(W / 2 + S.int(-1, 1)) + .5 + MG, sub = W < 12 ? 0 : W < 26 ? 1 : 2, p = { id: 'k' + (m.semNum >>> 0).toString(36), f: 'castelo', s: m.semente, cen: c, x: (X0 + X1) / 2, y: (Y0 + Y1) / 2, g: 0, l: W + 2 * MG, a: H + 2 * MG, b: 0, op: { W, H, ex, sub, sa: aj.salas, mo: aj.movel }, nomes: {}, ja: [0] }, q = plantaCastelo(p); p.nomes = niveis(TEMA[c], q.nk, sub);
+    const ex = Math.floor(W / 2 + S.int(-1, 1)) + .5 + MG, sub = W < 12 ? 0 : W < 26 ? 1 : 2, p = { id: 'k' + (m.semNum >>> 0).toString(36), f: 'castelo', s: m.semente, cen: c, x: (X0 + X1) / 2, y: (Y0 + Y1) / 2, g: 0, l: W + 2 * MG, a: H + 2 * MG, b: 0, op: { W, H, ex, sub, sa: aj.salas, mo: aj.movel, ...(c === 'cyberpunk' && !M.semMega ? { mega: 1 + (m.semNum >>> 0) % 4 } : {}) }, nomes: {}, ja: [0] }, q = plantaCastelo(p); p.nomes = q.mega ? M.MEGATORRE.nomes(q.nk, sub) : niveis(TEMA[c], q.nk, sub);
     // o fosso acompanha a muralha e faz a volta nas torres
     const dx0 = X0 - MG, dy0 = Y0 - MG, mw = .55 + aj.agua * .55, dist = (x, y) => { const a = Math.max(X0 - x, x - X1), b = Math.max(Y0 - y, y - Y1); let d = a > 0 && b > 0 ? Math.hypot(a, b) : Math.max(a, b); for (const z of q.TO) d = Math.min(d, Math.hypot(x - z.u - dx0, y - z.v - dy0) - z.r); return d; };
     if (fosso) o.campo((x, y, k) => { const d = dist(x, y); if (d < 0 || d > 4.6) return; const e = Math.abs(d - 1.75) - mw + o.N.fbm(x * .5, y * .5, 2) * .12, v = e < 0 ? Math.min(.88, .5 - e * .5) : .5 - e * 1.4; if (v > 0) { o.cobre(k, 'agua', v, false); m.altura[k] = 0; } });
