@@ -7,11 +7,11 @@ M.parte(function (M) {
   const R = .04, ALTURAS = [.42, .55, .68, .8, .92];
   // os riscos em que o plano z corta a malha
   const corta = (T, z) => { const S = []; for (let t = 0; t < T.n; t++) { const v = [T.v(t * 3), T.v(t * 3 + 1), T.v(t * 3 + 2)], q = []; for (let j = 0; j < 3; j++) { const a = v[j], b = v[(j + 1) % 3]; if ((a[2] < z) !== (b[2] < z)) { const k = (z - a[2]) / (b[2] - a[2]); q.push(a[0] + k * (b[0] - a[0]), a[1] + k * (b[1] - a[1])); } } if (q.length === 4) S.push(q); } return S; };
-  function cercado(S, x0, y0, w, h) {
+  function cercado(S, x0, y0, w, h, gordo) {
     const g = new Uint8Array(w * h), p = (x, y) => { const i = Math.floor((x - x0) / R), j = Math.floor((y - y0) / R); for (let b = -1; b < 3; b++) for (let a = -1; a < 3; a++) if (i + a > 0 && j + b > 0 && i + a < w - 1 && j + b < h - 1) g[(j + b) * w + i + a] = 1; };
     for (const [a, b, c, d] of S) { const n = Math.ceil(Math.hypot(c - a, d - b) / (R * .6)) || 1; for (let i = 0; i <= n; i++) p(a + (c - a) * i / n, b + (d - b) * i / n); }
-    const f = [0]; g[0] = 2; while (f.length) { const k = f.pop(), x = k % w, y = k / w | 0; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < w && b < h && !g[b * w + a]) { g[b * w + a] = 2; f.push(b * w + a); } }
-    for (let i = 0; i < g.length; i++) g[i] = g[i] === 2 ? 0 : 1; passa(g, w, h, 1, 0); return g; // o risco engorda para fechar fresta, e a beira volta
+    if (gordo) passa(g, w, h, gordo, 1); const f = [0]; g[0] = 2; while (f.length) { const k = f.pop(), x = k % w, y = k / w | 0; for (const [a, b] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (a >= 0 && b >= 0 && a < w && b < h && !g[b * w + a]) { g[b * w + a] = 2; f.push(b * w + a); } }
+    for (let i = 0; i < g.length; i++) g[i] = g[i] === 2 ? 0 : 1; passa(g, w, h, 1 + gordo, 0); return g; // o risco engorda para fechar fresta, e a beira volta
   }
   // come (ou devolve) n células em volta, em quadrado: a quina da casa continua quina
   const passa = (g, w, h, n, v) => { for (const [dx, dy] of [[1, 0], [0, 1]]) { const o = g.slice(); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { if (o[y * w + x] !== v) continue; for (let k = -n; k <= n; k++) { const a = x + dx * k, b = y + dy * k; if (a >= 0 && b >= 0 && a < w && b < h) g[b * w + a] = v; } } } };
@@ -25,10 +25,12 @@ M.parte(function (M) {
   M.daBeira = (c, x, y) => { let m = 1e9; for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length]; m = Math.min(m, M.distSeg(x, y, a[0], a[1], b[0], b[1])); } return m; };
   // o contorno para dentro (d > 0): cada lado anda d e as quinas se refazem. d pode ser uma lista, um por lado
   M.encolhe = (c, d) => { const n = c.length, A = c.reduce((s, p, i) => s + p[0] * c[(i + 1) % n][1] - c[(i + 1) % n][0] * p[1], 0) > 0 ? 1 : -1, L = c.map((p, i) => { const q = c[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1, e = Array.isArray(d) ? d[i] : d, nx = -(q[1] - p[1]) / l * A, ny = (q[0] - p[0]) / l * A; return [p[0] + nx * e, p[1] + ny * e, (q[0] - p[0]) / l, (q[1] - p[1]) / l]; }); return L.map((l, i) => { const k = L[(i + n - 1) % n], z = k[2] * l[3] - k[3] * l[2]; if (Math.abs(z) < .08) return [l[0], l[1]]; const t = ((l[0] - k[0]) * l[3] - (l[1] - k[1]) * l[2]) / z; return [k[0] + k[2] * t, k[1] + k[3] * t]; }); };
-  M.tracoDaMalha = (T, [bx0, by0, bx1, by1]) => {
-    const x0 = bx0 - .2, y0 = by0 - .2, w = Math.ceil((bx1 - bx0 + .4) / R), h = Math.ceil((by1 - by0 + .4) / R); let g = null, S0 = null; const cheio = k => { passa(k, w, h, 7, 0); const n = maior(k, w, h); passa(k, w, h, 7, 1); return n * R * R; };
+  // gordo: casa feita de blocos com vão entre eles (a parede de dentro não existe na malha) só se fecha com o risco mais grosso
+  M.tracoDaMalha = (T, cx) => traco(T, cx, 0) || traco(T, cx, 7);
+  const traco = (T, [bx0, by0, bx1, by1], gordo) => {
+    const mg = .2 + gordo * R, x0 = bx0 - mg, y0 = by0 - mg, w = Math.ceil((bx1 - bx0 + mg * 2) / R), h = Math.ceil((by1 - by0 + mg * 2) / R); let g = null, S0 = null; const cheio = k => { passa(k, w, h, 7, 0); const n = maior(k, w, h); passa(k, w, h, 7, 1); return n * R * R; };
     // altura em que a parede tem fresta, ou ainda nem começou, não opina: só vale corte que cerca um miolo
-    const V0 = []; for (const z of ALTURAS) { const S = corta(T, z), k = cercado(S, x0, y0, w, h), a = cheio(k); if (a > .7) V0.push({ S, k, a }); } const ref = V0.map(v => v.a).sort((a, b) => a - b)[V0.length >> 1]; for (const v of V0) { if (v.a < ref * .8) continue; S0 = v.S; if (g) for (let i = 0; i < g.length; i++) g[i] &= v.k[i]; else g = v.k.slice(); } if (!g || cheio(g) < .5) return null;
+    const V0 = []; for (const z of ALTURAS) { const S = corta(T, z), k = cercado(S, x0, y0, w, h, gordo), a = cheio(k); if (a > .7) V0.push({ S, k, a }); } const ref = V0.map(v => v.a).sort((a, b) => a - b)[V0.length >> 1]; for (const v of V0) { if (v.a < ref * .8) continue; S0 = v.S; if (g) for (let i = 0; i < g.length; i++) g[i] &= v.k[i]; else g = v.k.slice(); } if (!g || cheio(g) < .5) return null;
     const L = risca(g, w); if (L.length < 20) return null; const P = L.map(([x, y]) => [x0 + x * R, y0 + y * R]); let far = 0, md = 0; P.forEach((p, i) => { const d = Math.hypot(p[0] - P[0][0], p[1] - P[0][1]); if (d > md) { md = d; far = i; } }); const Q = [...P, P[0]], s = [0]; reta(Q, 0, far, .055, s); s.push(far); reta(Q, far, P.length, .055, s); let c = [...new Set(s)].sort((a, b) => a - b).map(i => P[i].slice());
     // o que está quase reto fica reto
     for (let i = 0; i < c.length; i++) { const a = c[i], b = c[(i + 1) % c.length], dx = Math.abs(a[0] - b[0]), dy = Math.abs(a[1] - b[1]); if (dx < .14 && dy > .6) a[0] = b[0] = (a[0] + b[0]) / 2; else if (dy < .14 && dx > .6) a[1] = b[1] = (a[1] + b[1]) / 2; }

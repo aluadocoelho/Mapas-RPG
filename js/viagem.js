@@ -16,7 +16,7 @@
     const fala = (w, m, passo) => new Promise((ok, no) => { w.onmessage = e => e.data.passo !== undefined ? passo && passo(e.data.passo, e.data.txt) : e.data.erro ? no(new Error(e.data.erro)) : ok(e.data.ok); w.onerror = e => no(new Error(e.message || 'o trabalhador parou')); w.postMessage(m); });
     // retrato: só interessa a figura pequena, o planeta em si não fica na memória
     async function cria(v, o) {
-      clearTimeout(v.dorme); if (!v.w) v.w = new Worker(url); const w = v.w, vivo = () => v.w === w && v.agora === o, D = await fala(w, o.p, (a, b) => { o.anda = a; o.txt = b; for (const f of o.ouve) f(a, b); }); o.anda = 1; D.nomesPais = D.paises || []; const b = { D, l: [] }; if (!o.retrato) poe(o.p.k, b); o.ok(b);
+      clearTimeout(v.dorme); if (!v.w) v.w = new Worker(url); const w = v.w, vivo = () => v.w === w && v.agora === o, ja = await M.mundos.pega(o.p), D = ja || await fala(w, o.p, (a, b) => { o.anda = a; o.txt = b; for (const f of o.ouve) f(a, b); }); if (ja) await fala(w, { t: 'usa', d: ja, pn: o.p.pn, pc: o.p.pc }); o.anda = 1; D.nomesPais = D.paises || []; const b = { D, l: [] }; if (!o.retrato) poe(o.p.k, b); o.ok(b);
       const cabe = !o.retrato; for (let z = 0; z < (cabe ? 3 : 1) && vivo(); z++) for (let i = 0; i < 4 ** z && vivo(); i++) { const x = i % 2 ** z, y = i >> z, { im, alt } = await fala(w, { t: 'lad', z, x, y }); if (!im.close) return; if (!z && !minis.has(o.p.k)) { minis.set(o.p.k, M.miniGlobo(im, o.p)); if (eu.ouve) eu.ouve(o.p.k); } if (cabe && casa.get(o.p.k) === b && !b.usado) b.l.push({ z, x, y, im, alt }); else im.close(); }
     }
     const feito = o => o.retrato ? minis.has(o.p.k) : casa.has(o.p.k), nascendo = k => (vagas.find(v => v.agora && v.agora.p.k === k && !v.agora.retrato) || {}).agora;

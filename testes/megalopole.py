@@ -1,4 +1,4 @@
-"""Prova da megalópole dentro do editor: nascer, chegar pela seta, descer do globo com a roda e com o toque, voltar, mudar uma mesa, salvar e abrir de novo, mundo antigo e mapa comum.
+"""Prova das mesas separadas da megalópole (pontes colossais, cratera e lugares mudados antes da T-077; a cidade contínua tem testes/semfim.py): nascer, chegar pela seta, descer do globo com a roda e com o toque, voltar, mudar uma mesa, salvar e abrir de novo, mundo antigo e mapa comum.
 Uso: python testes/megalopole.py [desce|guarda|seta|antigo|pontes] [pasta das fotos]. Sem parte, roda todas."""
 import os, sys, time
 from playwright.sync_api import sync_playwright
@@ -21,12 +21,15 @@ with sync_playwright() as pw:
 
     if 'desce' in so:
         abre(); novo('lua-rubra-204'); ve('mundo novo do Cyberpunk nasce no Sem-Fim', js("M.app.mapa.mundo.plano") == 'semfim')
-        g.wait_for_timeout(9000); ve('as torres descem enquanto a pessoa olha o globo', js("!!M.app.megalopole.pac&&!!M.app.Vi.motor"))
-        js("()=>{const A=M.app,c=A.megalopole.marcos(A.mapa.mundo)[0];A.Mu.voa(c.x,c.y,A.Mu.zPara(A.megalopole.teto()*.9),600)}"); g.wait_for_timeout(1000); g.wait_for_function('M.app.Mu.quieto')
+        t = js('performance.now()'); P = "!!M.app.megalopole.pac&&!!M.app.Vi.motor"
+        try: g.wait_for_function(P, timeout=25000)
+        except Exception: pass
+        ve('as torres descem enquanto a pessoa olha o globo', js(P), f"{js('performance.now()') - t:.0f} ms"); g.wait_for_timeout(max(0, 9000 - (js('performance.now()') - t)))
+        js("()=>{const A=M.app,c=A.megalopole.marcos(A.mapa.mundo).find(q=>q.nome==='Ponte Rubra');A.Mu.voa(c.x,c.y,A.Mu.zPara(A.megalopole.teto()*.9),600)}"); g.wait_for_timeout(1000); g.wait_for_function('M.app.Mu.quieto')
         js("()=>{window.MAIOR=0;let u=performance.now();const f=t=>{MAIOR=Math.max(MAIOR,t-u);u=t;requestAnimationFrame(f)};requestAnimationFrame(f)}"); g.mouse.move(820, 380)
         for _ in range(6): g.mouse.wheel(0, -120); g.wait_for_timeout(60)
-        naMesa(); d, m = js("[M.app.tempoMega.pronta,Math.round(MAIOR)]"); ve('a roda desce do globo até a mesa', js("M.app.mapa.tipo") == 'megalopole', f'{d} ms, maior quadro {m} ms'); ve('a descida não trava', d < 5000 and m < 500, f'{d} ms, {m} ms')
-        ve('a mesa abre inclinada, com as torres', js("M.app.Vi.quer&&M.app.megalopole.Ca.info.tri>50000"), js("JSON.stringify(M.app.megalopole.Ca.info)")); foto('nucleo')
+        naMesa(); d, m = js("[M.app.tempoMega.pronta,Math.round(MAIOR)]"); ve('a roda desce do globo até a ponte', js("M.app.mapa.nome") == 'Ponte Rubra', f'{d} ms, maior quadro {m} ms'); ve('a descida não trava', d < 5000 and m < 500, f'{d} ms, {m} ms')
+        ve('a mesa abre inclinada, com as torres', js("M.app.Vi.quer&&M.app.megalopole.Ca.info.tri>50000"), js("JSON.stringify(M.app.megalopole.Ca.info)")); foto('rubra1')
         g.mouse.move(820, 380)
         for _ in range(40):
             g.mouse.wheel(0, 240); g.wait_for_timeout(120)

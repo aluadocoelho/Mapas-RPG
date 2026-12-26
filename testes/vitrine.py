@@ -1,0 +1,48 @@
+"""Prova da vitrine das lojas: retratos na lista, prateleira especial, o item em 3D por cima do mapa, e o mapa de volta como estava.
+Uso: python testes/vitrine.py [loja|abre|todos|outros|repete] [toque] [pasta das fotos]"""
+import sys, os
+from playwright.sync_api import sync_playwright
+sys.stdout.reconfigure(encoding='utf8'); PARTES = ['loja', 'abre', 'todos', 'outros', 'repete']; so = [a for a in sys.argv[1:] if a in PARTES] or PARTES; toque = 'toque' in sys.argv; fotos = next((a for a in sys.argv[1:] if a not in PARTES + ['toque']), None); falhas, erros = [], []
+def ve(n, ok, x=''): print(('certo  ' if ok else 'FALHOU ') + n, x if not ok or len(str(x)) < 110 else '', flush=True); ok or falhas.append(n)
+URL = 'file:///' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'index.html')).replace('\\', '/')
+with sync_playwright() as pw:
+    b = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
+    cx = b.new_context(viewport={'width': 412, 'height': 860}, has_touch=True, is_mobile=True, device_scale_factor=2) if toque else b.new_context(viewport={'width': 1280, 'height': 720}); g = cx.new_page(); js = g.evaluate; espera = g.wait_for_timeout
+    g.on('pageerror', lambda e: erros.append(str(e)[:300])); g.on('console', lambda m: erros.append(m.text[:300]) if m.type == 'error' else None)
+    def foto(n):
+        if fotos: espera(400); g.screenshot(path=os.path.join(fotos, ('t_' if toque else '') + n + '.png'))
+    toca = lambda s: g.tap(s) if toque else g.click(s)
+    g.goto(URL); g.wait_for_function('window.M&&M.app&&M.app.pronto', timeout=60000); ve('o pacote da vitrine não desce sozinho', not js('!!M.ITENS_3D'))
+    js("async()=>{M.app.E.tipo='habitado';await M.app.gera({cenario:'dnd',semente:'a1'})}"); g.wait_for_function('M.app.pronto', timeout=60000)
+    ABRE = "async f=>{const A=M.app,p=A.mapa.pecas.find(q=>new RegExp(f).test(A.pac.por[q.p].familia)&&M.comercio.tem(A.pac.por[q.p].familia));if(!p)return null;const r=await A.fichaLugar.abre(p);return [A.pac.por[p.p].familia,r&&r.itens.length]}"
+    if 'loja' in so or 'abre' in so:
+        r = js(ABRE, '^banca|barraca|ferraria|taverna'); t = js("async()=>{const t=performance.now();while(!document.querySelector('#fichaLugar .it img.on')&&performance.now()-t<20000)await new Promise(r=>setTimeout(r,20));return Math.round(performance.now()-t)}"); espera(1500); n = js("[document.querySelectorAll('#fichaLugar .it').length,document.querySelectorAll('#fichaLugar .it img.on').length,document.querySelectorAll('#fichaLugar dl>div').length]"); ve('a loja abre com retratos', bool(r) and n[0] > 0 and n[0] == n[1], [r, n, f'{t} ms até o primeiro']); foto('loja')
+    if 'loja' in so:
+        r = js("""()=>{const o=[];for(const f of ['loja_magia','ferraria','armeiro'])for(const g of [0,1,2]){let n=0,tem=0,mais=0;for(let i=0;i<60;i++){const x={sem:7,X:i*31,Y:i*17,familia:f,g,cen:'dnd'},a=M.itens.especiais(x),b=M.itens.especiais(x);if(JSON.stringify(a)!==JSON.stringify(b))return 'mudou';n+=a.length;tem+=a.length>0;mais=Math.max(mais,...a.map(q=>q.minimo||0),0);if(a.some(q=>!q.cobra||!q.nome))return 'sem preço ou nome '+JSON.stringify(a[0])}o.push([f,g,n/60,tem/60,mais])}return o}"""); ve('a prateleira especial é sempre a mesma na mesma loja', isinstance(r, list), r)
+        if isinstance(r, list): print('       média de especiais por loja', [[a, b, round(c, 1)] for a, b, c, d, e in r])
+    if 'abre' in so:
+        antes = js("[M.app.V.x,M.app.V.y,M.app.V.z]"); toca('#fichaLugar .it'); g.wait_for_selector('#vitrine canvas.on', timeout=15000); espera(900); ve('tocar no item abre a vitrine', js("M.app.vitrine.aberta&&M.app.parado")); d = js("[...document.querySelectorAll('#vitrine h2,#vitrine .preco')].map(q=>q.textContent)"); ve('com nome e preço', len(d) == 2 and all(d), d); foto('item')
+        q = js("()=>new Promise(r=>{const c=M.app.vitrine.motor.conta;c.length=0;setTimeout(()=>{const q=[...c].sort((a,b)=>a-b);r([q[q.length>>1],q[q.length*.95|0]].map(v=>Math.round(v*10)/10))},1500)})"); ve('roda lisa', q[0] < 20, q); cv = js("(()=>{const r=document.querySelector('#vitrine canvas').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height*.4]})()")
+        if not toque: g.mouse.move(*cv); g.mouse.down(); g.mouse.move(cv[0] + 160, cv[1] + 20, steps=8); g.mouse.up(); espera(300)
+        toca('#vitrine .x'); espera(600); ve('fechar devolve o mapa como estava', js("!M.app.vitrine.aberta&&!M.app.parado&&!document.querySelector('#vitrine')&&![...document.body.children].some(q=>q.inert)") and js("[M.app.V.x,M.app.V.y,M.app.V.z]") == antes)
+        js("()=>{const S=M.Sorte(5),it=M.itens.id('espada-vigilia');M.app.vitrine.abre({...it,...it.varia(S)},{preco:'3.500 po',loja:'Prova'})}"); g.wait_for_selector('#acende', timeout=15000); espera(500); toca('#acende'); espera(2600); foto('especial'); ve('o item mágico acende', js("M.app.vitrine.motor.acesa")); g.keyboard.press('Escape'); espera(500); ve('Esc fecha', not js("M.app.vitrine.aberta"))
+        for _ in range(12): js("()=>M.app.vitrine.abre(M.itens.id('adaga'))"); espera(140); js("()=>M.app.vitrine.fecha()"); espera(60)
+        espera(900); ve('abrir e fechar muitas vezes não derruba o mapa', js("!M.app.mo.gl.isContextLost()&&!document.querySelector('#vitrine')"))
+    if 'repete' in so: # com um contexto de vídeo por abertura o navegador caía por volta da quadragésima
+        js("async()=>{await M.itens.traz()}")
+        for i in range(60): js("i=>M.app.vitrine.abre(M.itens.todos[i*7])", i); espera(480); js("()=>M.app.vitrine.fecha()"); espera(340)
+        ve('sessenta itens abertos em seguida, e o navegador de pé', js("!M.app.mo.gl.isContextLost()&&!M.app.vitrine.aberta"))
+    if 'todos' in so:
+        js("async()=>{await M.itens.traz()}"); r = js("""()=>{const c=document.createElement('canvas'),mo=M.MotorItem(c),R=[],t0=performance.now();let mv=0,qv='';for(const it of M.itens.todos){try{const F=M.fazItem(it);if(F.n>mv){mv=F.n;qv=it.id}if(it.cenario==='dnd'&&it.preco===undefined)R.push(it.id+': sem dados no catálogo')}catch(e){R.push(it.id+': '+e.message)}}const n=M.itens.todos.length,u=new Set(M.itens.todos.map(q=>q.id)).size;mo.fecha();return [n,u,Math.round(performance.now()-t0),mv,qv,R]}"""); ve('todos os modelos se montam', not [q for q in r[5] if 'sem dados' not in q], r[5]); ve('nenhum id repetido', r[0] == r[1], r[:2]); print('       itens', r[0], 'em', r[2], 'ms; o maior', r[4], r[3], 'vértices; sem dados:', [q.split(':')[0] for q in r[5] if 'sem dados' in q])
+        r = js("()=>{const V=new Set(),falta=[];for(const f of Object.keys(M.comercio.listas))for(const [n] of M.comercio.listas[f]){if(V.has(n))continue;V.add(n);if(!M.itens.acha('dnd',n))falta.push(n)}return [V.size,falta]}"); print('       mercadorias de D&D sem modelo:', len(r[1]), 'de', r[0], r[1][:40])
+    if 'outros' in so:
+        POS = "(m,o)=>({sem:m.mundo.sem,X:(((o.x+m.ox)%262144)+262144)%262144,Y:o.y+m.oy})"
+        for cen, moeda in [('cthulhu', 'US$'), ('cyberpunk', 'eb'), ('moderno', 'US$')]:
+            js("async c=>{M.app.E.tipo='mundo';await M.app.gera({cenario:c,semente:'aurora'})}", cen); g.wait_for_function('M.app.pronto', timeout=60000)
+            js("c=>{const u=M.app.Mu;let x,y;if(c==='cyberpunk'){const q=M.MEGA.trechoMega(u.doc.sem,3,6)[8];x=q[0]+40;y=q[1]}else{const k=u.D.lugares.find(l=>l.g===2)||u.D.lugares[0];x=k.x;y=k.y}u.poeCam(x,y,20);u.acorda()}", cen); g.wait_for_function("M.app.vista==='mesa'&&!M.app.mo.obras()&&(!M.app.Vi.quer||M.app.Vi.pronta()&&!M.app.Vi.aguarda)", timeout=60000); espera(1200)
+            r = js("async()=>{const A=M.app,m=A.mapa,P=" + POS + ",c={};let me=null;for(const o of m.pecas){const t=M.lojaEm(m.cenario,o.p,P(m,o));if(!t)continue;c[t]=(c[t]||0)+1;if(t==='maquina')continue;const d=Math.hypot(o.x-m.larg/2,o.y-m.alt/2);if(!me||d<me[0])me=[d,o]}if(!me)return null;await M.itens.traz();const x={...P(m,me[1]),g:2,lugar:''},t=M.lojaEm(m.cenario,me[1].p,x),a=M.lojaDe(m.cenario,t,x),b=M.lojaDe(m.cenario,t,x),R=A.area(),z=20;A.vaiPara(A.prende({z,x:me[1].x-R.width/z/2,y:me[1].y-R.height/z/2}),0);window.LX=P(m,me[1]);window.LI=me[1].p;return [c,t,JSON.stringify(a)===JSON.stringify(b),a.itens.slice(0,2),a.nome]}")
+            ve(f'{cen}: a cidade tem lojas, e cada uma é sempre a mesma', bool(r) and r[2] and len(r[0]) >= 3, r); ve(f'{cen}: preço na moeda dele', bool(r) and all(moeda in p for _, p in r[3]), r and r[3]); espera(900)
+            q = js("(()=>{const A=M.app,P=" + POS + ",o=A.mapa.pecas.find(q=>q.p===LI&&(p=>Math.hypot(p.X-LX.X,p.Y-LX.Y)<.05)(P(A.mapa,q))),r=A.area(),q=A.pac.por[o.p],V=A.V;if(A.Vi.on()){const h=A.Vi.motor.chao(o.x,o.y),p=A.Vi.ponto(o.x,o.y,h+(q.altura||2)*(o.e||1)*.5);return [r.left+p[0],r.top+p[1]]}return [r.left+(o.x-V.x)*V.z,r.top+(o.y-V.y)*V.z]})()"); g.touchscreen.tap(*q) if toque else g.mouse.click(*q); espera(1500); d = js("[M.app.fichaLugar.aberta,(document.querySelector('#fichaLugar h2')||{}).textContent,document.querySelectorAll('#fichaLugar .it').length]"); ve(f'{cen}: tocar no prédio abre a loja', d[0] and d[2] > 0, d); foto('loja_' + cen)
+        r = js("()=>{const o=[];for(const c of ['cthulhu','cyberpunk','moderno'])for(const t of new Set(M.itens.todos.filter(q=>q.cenario===c).flatMap(q=>q.lojas||[]))){const f=M.lojaDe(c,t,{sem:3,X:40,Y:70,g:2,lugar:''});o.push([c+' '+t,f?f.itens.length:-1])}return o}"); print('       mercadoria comum por loja', r); ve('todo tipo de loja do catálogo existe', all(n >= 0 for _, n in r), [k for k, n in r if n < 0])
+    ve('nenhum erro no console', not erros, erros[:4]); b.close()
+print('TUDO CERTO' if not falhas else f'FALHAS {falhas}'); sys.exit(bool(falhas))

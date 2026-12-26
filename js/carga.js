@@ -23,6 +23,31 @@ window.CARGA = (function () {
     } catch (e) { return marca(u); }
   };
 
+  /* Arredor (T-075): o que está em cena e em volta dela fica na memória; o que saiu é solto. Um relógio só, para o mundo e para quem mais tiver pedaços grandes.
+     dono(nome, op): op.itens() lista o que ele tem agora; op.cena(q) diz se está em cena ou no arredor; op.solta(q) larga. Opcionais: op.peso(q) em bytes, op.teto (número ou função; passou dele,
+       sai primeiro o que está fora de cena há mais tempo), op.espera (ms fora de cena antes de sair, 3000), op.passo() a cada volta do relógio, e op.antes(q), que guarda o que a
+       pessoa mexeu: pode devolver uma promessa, e se ela der falso o pedaço fica.
+     pedacos(nome, op): para quem também pede. op.faz(chave, velho) devolve o pedaço (ou promessa dele); velho() diz, no meio do trabalho, que ninguém mais o quer. op.solta(v, chave),
+       op.antes(v, chave), op.peso(v), op.chegou(v, chave) e op.vez (quantos por vez, 2). A cada quadro ou passo da câmera: p.cena(em cena, em volta), por ordem de pressa; p.pega(chave). */
+  eu.arredor = (() => {
+    const donos = new Set(); let rel = 0; const agora = () => performance.now();
+    function passa(o) {
+      const t = agora(), vivos = new Set(), fora = []; let bytes = 0; if (o.passo) o.passo();
+      for (const q of o.itens()) { vivos.add(q); bytes += o.peso(q); if (o.cena(q)) o.visto.set(q, t); else { if (!o.visto.has(q)) o.visto.set(q, t); fora.push(q); } } o.n = vivos.size; o.bytes = bytes; for (const q of o.visto.keys()) if (!vivos.has(q)) o.visto.delete(q);
+      fora.sort((a, b) => o.visto.get(a) - o.visto.get(b)); const larga = q => { bytes -= o.peso(q); o.solta(q); o.visto.delete(q); o.soltos++; o.n--; o.bytes = bytes; };
+      for (const q of fora) { if (t - o.visto.get(q) <= o.espera && bytes <= (typeof o.teto === 'function' ? o.teto() : o.teto)) break; if (o.indo.has(q)) continue; const p = o.antes && o.antes(q); if (p && p.then) { o.indo.add(q); p.then(ok => { o.indo.delete(q); if (!donos.has(o) || !o.visto.has(q)) return; if (ok === false || o.cena(q)) o.visto.set(q, agora()); else larga(q); }, e => { o.indo.delete(q); o.visto.set(q, agora()); console.warn(e); }); } else if (p === false) o.visto.set(q, t); else larga(q); }
+    }
+    const cuida = o => { try { passa(o); } catch (e) { console.error(e); } };
+    function dono(nome, op) { const o = { nome, espera: 3000, teto: Infinity, peso: () => 0, ...op, visto: new Map(), indo: new Set(), n: 0, bytes: 0, soltos: 0 }; donos.add(o); if (!rel) rel = setInterval(() => { if (!d.hidden) donos.forEach(cuida); }, 1000); return { passa: () => cuida(o), larga() { donos.delete(o); if (op.solta) for (const q of [...o.itens()]) o.solta(q); }, get n() { return o.n; }, get bytes() { return o.bytes; }, get soltos() { return o.soltos; } }; }
+    function pedacos(nome, op) {
+      const G = new Map(), ruim = new Map(); let perto = new Set(), volta = new Set(), fila = [], indo = 0, vivo = true; const quer = k => vivo && (perto.has(k) || volta.has(k));
+      const gira = () => { while (vivo && indo < (op.vez || 2) && fila.length) { const k = fila.shift(); if (G.has(k) || !quer(k)) continue; const q = { k, pronto: false }; G.set(k, q); indo++; Promise.resolve().then(() => op.faz(k, () => !quer(k))).then(v => { if (v === null || v === undefined) { G.delete(k); return; } if (!vivo) { op.solta && op.solta(v, k); return; } q.v = v; q.pronto = true; if (op.chegou) op.chegou(v, k); }, e => { G.delete(k); if (quer(k)) { ruim.set(k, agora()); console.error(e); } }).then(() => { indo--; gira(); }); } };
+      const meu = dono(nome, { espera: op.espera === undefined ? 3000 : op.espera, teto: op.teto || Infinity, itens: () => [...G.values()].filter(q => q.pronto), cena: q => quer(q.k), peso: q => op.peso ? op.peso(q.v) : 0, antes: op.antes ? q => op.antes(q.v, q.k) : null, solta: q => { G.delete(q.k); if (op.solta) op.solta(q.v, q.k); } });
+      return { cena(p, v = []) { perto = new Set(p); volta = new Set(v); fila = [...perto, ...volta].filter(k => !G.has(k) && !(agora() - ruim.get(k) < 5000)); gira(); return [...perto].every(k => G.has(k) && G.get(k).pronto); }, pega: k => { const q = G.get(k); return q && q.pronto ? q.v : null; }, passa: meu.passa, larga() { vivo = false; fila = []; meu.larga(); G.clear(); }, get pedindo() { return indo; }, get n() { return meu.n; }, get bytes() { return meu.bytes; }, get soltos() { return meu.soltos; } };
+    }
+    return { dono, pedacos, passa: () => donos.forEach(cuida), get conta() { return [...donos].map(o => ({ nome: o.nome, n: o.n, MB: Math.round(o.bytes / 1e5) / 10, soltos: o.soltos })); } };
+  })();
+
   /* Guardador (sw.js): entra depois que o mapa abriu, para não disputar a rede com ele. Fica desligado se a pessoa quis, ou se abriu com ?semguarda. */
   const pode = web && 'serviceWorker' in navigator && window.isSecureContext, sw = pode && navigator.serviceWorker; eu.podeGuardar = !!pode; let reg = null;
   eu.fala = (m, ouve) => new Promise((ok, no) => { const w = reg && reg.active || sw && sw.controller; if (!w) { no(new Error('sem guardador')); return; } const c = new MessageChannel(); c.port1.onmessage = e => { if (ouve) { ouve(e.data); if (e.data.fim) ok(e.data); } else ok(e.data); }; w.postMessage(m, [c.port2]); if (!ouve) setTimeout(() => no(new Error('sem resposta')), 8000); });

@@ -11,9 +11,7 @@ ivec2 pm(ivec2 p,int m){ return ivec2(((p.x%m)+m)%m,((p.y%m)+m)%m); }
 float vn(vec2 x,int per,int s){ vec2 f=fract(x); ivec2 i=ivec2(floor(x)); f=f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(h1(pm(i,per),s),h1(pm(i+ivec2(1,0),per),s),f.x),mix(h1(pm(i+ivec2(0,1),per),s),h1(pm(i+ivec2(1,1),per),s),f.x),f.y); }
 float fb(vec2 u,int per,int o,int s){ float a=.5,r=0.,t=0.; for(int k=0;k<o;k++){ r+=a*vn(u*float(per),per,s+k); t+=a; a*=.5; per*=2; } return r/t; }
-float gn(vec2 x,int s){ vec2 f=fract(x); ivec2 i=ivec2(floor(x)); vec2 u=f*f*f*(f*(f*6.-15.)+10.); float r[4];
-  for(int k=0;k<4;k++){ ivec2 o=ivec2(k&1,k>>1); float a=h1(i+o,s)*6.28318; r[k]=dot(vec2(cos(a),sin(a)),f-vec2(o)); }
-  return 1.41*mix(mix(r[0],r[1],u.x),mix(r[2],r[3],u.x),u.y); }
+float gn(vec2 x,int s){ vec2 f=fract(x); ivec2 i=ivec2(floor(x)); vec2 u=f*f*f*(f*(f*6.-15.)+10.); vec4 a=vec4(h1(i,s),h1(i+ivec2(1,0),s),h1(i+ivec2(0,1),s),h1(i+ivec2(1),s))*6.28318,c=cos(a),n=sin(a),r=c*vec4(f.x,f.x-1.,f.x,f.x-1.)+n*vec4(f.y,f.y,f.y-1.,f.y-1.); return 1.41*mix(mix(r.x,r.y,u.x),mix(r.z,r.w,u.x),u.y); }
 float fbg(vec2 x,int o,float g,int s){ float a=1.,r=0.,t=0.; for(int k=0;k<o;k++){ r+=a*gn(x,s+k); t+=a; a*=g; x*=2.; } return r/t; }`;
 
   const RECEITA = t => `#version 300 es

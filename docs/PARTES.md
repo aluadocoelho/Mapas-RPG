@@ -6,10 +6,12 @@ Base comum de T-014, T-019 a T-022, T-026, T-034 e T-035. Quem mexe nessas taref
 
 | Campo | O que é |
 |---|---|
-| `m.seres` | Fichas de personagens, monstros, NPCs e outros. `{ id, k, n, x, y, t, s, c, g, i?, v?, m?, nota?, oc? }`: tipo, nome, posição, lado em quadrados, símbolo, cor, giro, imagem em data URL, vida `[atual, total]`, marcas, anotação, oculto dos jogadores |
+| `m.seres` | Fichas de personagens, monstros, NPCs e outros. `{ id, k, n, x, y, t, s, c, g, i?, v?, m?, nota?, oc? }`: tipo, nome, posição, lado em quadrados, símbolo, cor, giro, imagem em data URL, vida `[atual, total]`, marcas, anotação, oculto dos jogadores. `te`, `pf` e `mim`: tesouro, móvel e mímico (js/tesouros.js); `do`: o jogador dono (js/papel.js) |
 | `m.portais` | Pontos que levam a outro ponto. `{ id, k, n, x, y, t, c, g, par, la }`. `par` é o id do outro lado. `la` diz onde ele mora quando não é neste andar: `{ d: id do lugar por dentro, z: andar }` |
 | `m.z`, `m.andar`, `m.cj` | Andar (0 é o chão), nome do andar e o conjunto `{ id, nome, andares: { 0: mapa, 1: mapa, '-1': mapa } }` |
 
+- `m.terrenos`: os lugares especiais que tocam o mapa (`js/terrenos.js`). Na mesa do mundo quem põe é `js/mesa.js`. Num mapa solto, só a cidade do fundo do mar, que viaja no arquivo como `terrenos: [{ id, x, y, e }]` e nasce de novo ao abrir.
+- `doc.planeta`: `cidades` (1 ou 2) e `mar` (1) dizem que cidades o mundo tem. Mundo guardado sem a marca continua como nasceu.
 - Seres e portais já entram em desfazer, crescer, salvar, abrir e no mundo (`doc.seres` e `doc.portais`, em quadrados do mundo). Os filtros de arquivo estão em `M.limpaSer` e `M.limpaPortal`: campo novo só passa se for posto lá.
 - Cada andar é um mapa comum. Eles se alinham por `ox` e `oy`, então podem ter tamanhos diferentes. `app.vaiAndar(z)` troca de andar sem a tela pular, e o desfazer vai ao andar certo antes de agir.
 - Para mudar um dado: `H.abre(mapa)`, trocar o objeto por outro (nunca mudar por dentro), `H.fecha()`, `app.marcaEdicao()`.

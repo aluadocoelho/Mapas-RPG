@@ -184,7 +184,7 @@ void main(){ vec4 f=texture(uCor,vU); if(f.a<.45&&vL.z<.05*uAltura+.01) discard;
     const X = M.MatInclinado({ gl, motor, eu, progs, prog, usa, poe, tex, alvo, solta, vai, cheia, limpa, niveis, vetores: (...a) => vetores(...a), dados: () => D, GL: { CAB, CAM, ALT, LUZ, VS_PAREDE, VS_TELA, FS_NADA }, VERGA: () => M.hex(VERGA[D.cen] || '#6b4c33') });
 
     // o castelo visto por fora (js/castelo-fora.js)
-    const FO = M.fora ? M.fora.naInclinada({ gl, prog, usa, poe, GL: { CAB, CAM, ALT, LUZ, COBRE, FS_NADA } }) : null, semDentro = () => M.semTetos(FO ? M.fora.semDentro(D.m) : D.m, D.P);
+    const FO = M.fora ? M.fora.naInclinada({ gl, prog, usa, poe, GL: { CAB, CAM, ALT, LUZ, COBRE, FS_NADA } }) : null; eu.comCastelo = () => FO && FO.forja(); const semDentro = () => M.semTetos(FO ? M.fora.semDentro(D.m) : D.m, D.P);
 
     // casas desenhadas na hora (js/casas-gl.js)
     const CS = motor.casas; CS.inclina(prog, { CAB, CAM, ALT, LUZ, COBRE, FS_NADA, VS_MODELO, FS_MODELO });
@@ -246,14 +246,14 @@ void main(){ vec4 f=texture(uCor,vU); if(f.a<.45&&vL.z<.05*uAltura+.01) discard;
       const LM = 1 << 18, dx = V ? m.ox - V.m.ox - Math.round((m.ox - V.m.ox) / LM) * LM : 0, dy = V ? m.oy - V.m.oy : 0, anda = desliza && igual && V.cen === motor.tema && Math.abs(dx) < m.larg - 20 && Math.abs(dy) < m.alt - 20;
       // D.topo: o ponto mais alto, com construção em cima. Só passa do comum onde há terreno especial
       D = { m, cen: motor.tema, T: M.TEMAS[motor.tema], P: motor.pecas(), Z, fundo: 1.15, gru: new Map(), vaos: [], lis: null }; if (igual) D.fundo = V.fundo; D.topo = D.baixo = 0; if (m.terrenos && m.terrenos.length) { let t = 0; for (let k = 0; k < m.altura.length; k += 7) if (m.altura[k] > t) t = m.altura[k]; D.topo = t + 6; for (const l of m.terrenos) { const h = M.TERRENOS[l.id].altos; if (h) { D.baixo = Math.min(D.baixo, h[0]); D.topo = Math.max(D.topo, h[1]); } } } for (const k of ['at', 'at2', 'ht', 'lm', 'ag', 'pac', 'H', 'al']) if (igual && V[k]) D[k] = V[k];
-      if (V) larga(V); if (!anda) motor.termina();
+      if (V) larga(V); const aos = !anda && eu.semEspera && !!motor.obras(); if (!anda && !aos) motor.termina();
       if (V) { V.vaos.forEach(v => gl.deleteVertexArray(v)); V.gru.forEach(soltaGrupo); CS.solta(V.cas); CS.solta(V.cfan); (V.bufs || []).forEach(b => gl.deleteBuffer(b)); if (!igual) { ['at', 'at2', 'ht', 'lm', 'pac', 'al'].forEach(k => solta(V[k])); gl.deleteTexture(V.ag.t); } } D.bufs = [];
       if (!igual) { D.at = novo(); D.at.ts.forEach(t => fino(gl.TEXTURE_2D, t.t)); D.ht = alvo([tex(m.larg * 16, m.alt * 16, gl.R16F)]); D.lm = alvo([tex(m.larg * 12, m.alt * 12, f16), tex(m.larg * 12, m.alt * 12, f16)]); D.ag = tex(m.l, m.a, gl.RGBA8); D.pac = alvo([tex(m.l / 4, m.a, CHEIO, { perto: true })]); D.H = new Float32Array(m.l * m.a); }
       let falta = [{ x0: 0, y0: 0, x1: m.larg, y1: m.alt }];
       if (anda) { const B = 6, x0 = dx < 0 ? B - dx : 0, y0 = dy < 0 ? B - dy : 0, x1 = dx > 0 ? m.larg - B - dx : m.larg, y1 = dy > 0 ? m.alt - B - dy : m.alt, velho = D.at, C0 = gl.COLOR_ATTACHMENT0, R = [x0 * Z, y0 * Z, x1 * Z, y1 * Z]; D.at = D.at2 || novo(); D.at2 = null; D.at.ts.forEach(t => fino(gl.TEXTURE_2D, t.t)); limpa(); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, velho.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, D.at.fb);
         // copiar com copyTexSubImage2D fazia o Chrome no Windows perder o que se pinta depois nessa textura
         for (let i = 0; i < 2; i++) { gl.readBuffer(C0 + i); gl.drawBuffers(i ? [gl.NONE, C0 + 1] : [C0, gl.NONE]); gl.blitFramebuffer(R[0] + dx * Z, R[1] + dy * Z, R[2] + dx * Z, R[3] + dy * Z, ...R, gl.COLOR_BUFFER_BIT, gl.NEAREST); } gl.drawBuffers([C0, C0 + 1]); gl.readBuffer(C0); if (motor.leve || motor.nivel) solta(velho); else D.at2 = velho; falta = [{ x0: 0, y0: 0, x1: m.larg, y1: y0 }, { x0: 0, y0: y1, x1: m.larg, y1: m.alt }, { x0: 0, y0, x1: x0, y1 }, { x0: x1, y0, x1: m.larg, y1 }].filter(r => r.x1 > r.x0 && r.y1 > r.y0); }
-      const T = [agora()], tq = () => T.push(agora()); if (anda) { motor.obra(foco, 1); rascunho(falta); } else veste(falta); tq(); alisa(); if (anda) arrasta(V.H, dx, dy); else leAltura(); tq(); sobeAgua(); tq(); D.ped = []; for (let y = 0; y < m.alt; y += LADO) for (let x = 0; x < m.larg; x += LADO) if (abertoEm(x, y)) D.ped.push([x, y]); tq(); pecas(true); tq(); eu.info.etapas = T.slice(1).map((t, i) => Math.round(t - T[i])); eu.info.monta = Math.round(agora() - t0); eu.info.andou = anda;
+      const T = [agora()], tq = () => T.push(agora()); if (anda || aos) { motor.obra(foco, 1); rascunho(falta); } else veste(falta); tq(); alisa(); if (anda) arrasta(V.H, dx, dy); else if (eu.semEspera) { D.H.set(m.altura); if (!motor.fila()) pedeAltura(); } else leAltura(); tq(); sobeAgua(); tq(); D.ped = []; for (let y = 0; y < m.alt; y += LADO) for (let x = 0; x < m.larg; x += LADO) if (abertoEm(x, y)) D.ped.push([x, y]); tq(); pecas(true); tq(); eu.info.etapas = T.slice(1).map((t, i) => Math.round(t - T[i])); eu.info.monta = Math.round(agora() - t0); eu.info.andou = anda;
     }
     const abertoEm = (x, y) => { const k = D.m.masc; if (!k) return true; const Q = M.POR_Q, l = D.m.l, x1 = Math.min(l - 1, (x + LADO) * Q), y1 = Math.min(D.m.a - 1, (y + LADO) * Q); for (let j = y * Q; j <= y1; j += 3) for (let i = x * Q; i <= x1; i += 3) if (k[(j * l + i) * 2] > 120) return true; return false; };
     // depois de pintar: na hora, só o pedaço mexido; alturas, luzes e peças assentam em seguida
@@ -412,7 +412,7 @@ void main(){ vec4 f=texture(uCor,vU); if(f.a<.45&&vL.z<.05*uAltura+.01) discard;
       return c;
     };
     // a que altura a câmera olha. Em lugar baixo é zero, como sempre foi; numa serra ela acompanha o chão, já alisado, para não entrar no morro
-    eu.alvoH = (x, y) => { if (!D || !D.H || D.topo <= 6) return 0; const m = D.m; let s = 0; for (let k = 0; k < 24; k++) { const a = k * 2.4, r = 9 * Math.sqrt((k + .5) / 24); s += Math.max(0, eu.chao(M.lim(x + Math.cos(a) * r, .1, m.larg - .1), M.lim(y + Math.sin(a) * r, .1, m.alt - .1))); } return s / 24; };
+    eu.alvoH = (x, y) => { if (!D || !D.H || D.topo <= 6) return 0; const m = D.m, piso = m.terrenos && m.terrenos.some(l => M.TERRENOS[l.id].mira) ? -99 : 0; /* mira: o lugar fica abaixo do zero, e a câmera olha para o fundo dele */ let s = 0; for (let k = 0; k < 24; k++) { const a = k * 2.4, r = 9 * Math.sqrt((k + .5) / 24); s += Math.max(piso, eu.chao(M.lim(x + Math.cos(a) * r, .1, m.larg - .1), M.lim(y + Math.sin(a) * r, .1, m.alt - .1))); } return s / 24; };
     // ponto do chão debaixo do cursor
     eu.aponta = (c, sx, sy) => { if (!D) return null; const [o, d] = c.raio(sx, sy); if (d[2] > -.02) return null; const m = D.m, fim = (Math.min(-3, D.baixo) - o[2]) / d[2]; let t = Math.max(0, (Math.max(6, D.topo) - o[2]) / d[2]); for (let k = 0; k < 900 && t < fim; k++) { const x = o[0] + d[0] * t, y = o[1] + d[1] * t, z = o[2] + d[2] * t; if (x > 0 && y > 0 && x < m.larg && y < m.alt) { const h = eu.chao(x, y); if (z <= h + .01) return [x, y, h]; t += Math.max(.02, (z - h) * .35); } else t += .08; } return null; };
 
@@ -426,6 +426,21 @@ void main(){ vec4 f=texture(uCor,vU); if(f.a<.45&&vL.z<.05*uAltura+.01) discard;
     const desce = Q => { if (!Q.ms) return; const { l, a } = Q; gl.bindFramebuffer(gl.READ_FRAMEBUFFER, Q.ms.fb); [0, 1].forEach(i => { gl.readBuffer(gl.COLOR_ATTACHMENT0 + i); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, Q.res[i]); gl.blitFramebuffer(0, 0, l, a, 0, 0, l, a, gl.COLOR_BUFFER_BIT, gl.NEAREST); }); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, Q.cena.fb); gl.blitFramebuffer(0, 0, l, a, 0, 0, l, a, gl.DEPTH_BUFFER_BIT, gl.NEAREST); };
     // névoa do mestre (js/nevoa.js): um ponto por célula, 255 é coberto. n: número da versão
     let vt = null, vn = -1; eu.poeVeu = (u, l, a, n) => { if (n === vn && vt && vt.l === l && vt.a === a) return; if (vt && (vt.l !== l || vt.a !== a)) { gl.deleteTexture(vt.t); vt = null; } if (!vt) vt = tex(l, a, gl.R8); vn = n; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, vt.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, l, a, gl.RED, gl.UNSIGNED_BYTE, u); };
+    // semEspera: quem abre a mesa atrás de uma cortina não para a página. O chão nasce em rascunho e se veste aos poucos, como quando a mesa desliza, e as alturas vêm pela cerca.
+    // Enquanto alturaVem(), o chão é o da planta e nada deve ser apoiado nele
+    eu.semEspera = false; eu.alturaVem = () => !!D && (!!D.le || motor.fila() > 0);
+    /* Programa que escreve em dois alvos só é compilado de verdade pelo Chrome no Windows no primeiro desenho, e ali a placa para: até 0,7 s num só. Aqui cada um desenha um
+       triângulo vazio, um por vez, com folga entre eles. livre() diz se pode agora (falso espera; nulo desiste, e a próxima chamada segue de onde parou). */
+    let aquecendo = null; eu.aquece = (livre, quais) => aquecendo || (aquecendo = (async () => {
+      const dorme = ms => new Promise(r => setTimeout(r, ms)); await eu.pronto(); const l = (quais || Object.keys(progs)).filter(n => progs[n] && !progs[n].quente && fontes[n] && !n.includes('@') && /location ?= ?1\) ?out/.test(fontes[n][1])); if (!l.length) return true;
+      for (const n of l) {
+        for (let v; !(v = livre()); await dorme(200)) if (v === null) return false; if (progs[n].quente) continue; progs[n].quente = true; limpa(); const a = alvo([tex(4, 4, gl.RGBA8), tex(4, 4, gl.RGBA8)]), t2 = tex(4, 4, gl.RGBA8), ts = tex(4, 4, gl.DEPTH_COMPONENT24, { sombra: true }), t3 = { t: gl.createTexture() }; gl.bindTexture(gl.TEXTURE_2D_ARRAY, t3.t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, 4, 4, 1);
+        try { usa(n); const o = {}; for (const k in pr.u) if (pr.u[k].un >= 0) o[k] = pr.u[k].t === gl.SAMPLER_2D_SHADOW ? ts : pr.u[k].t === gl.SAMPLER_2D_ARRAY ? t3 : t2; poe(o); vai(a); cheia(); } catch (e) { console.warn(e); } solta(a); [t2, ts, t3].forEach(t => gl.deleteTexture(t.t)); limpa(); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.useProgram(null);
+        const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 300 && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED; i++) await dorme(16); gl.deleteSync(s); await dorme(30); /* sem esperar, a conta de todos cairia na primeira pergunta feita à placa */
+      } return true; })().finally(() => { aquecendo = null; }));
+    // a pessoa foi embora da mesa: a maquete inteira sai da placa. A próxima nasce do começo, como na primeira vez
+    eu.esquece = () => { eu.descansa(); const V = D; if (!V) return; larga(V); V.vaos.forEach(v => gl.deleteVertexArray(v)); V.gru.forEach(soltaGrupo); CS.solta(V.cas); CS.solta(V.cfan); (V.bufs || []).forEach(b => gl.deleteBuffer(b)); ['at', 'at2', 'ht', 'lm', 'pac', 'al'].forEach(k => V[k] && solta(V[k])); if (V.ag) gl.deleteTexture(V.ag.t); D = null; };
+    eu.largaModelos = id => { const m = modelos[id]; if (!m) return; if (m.vb) { gl.deleteBuffer(m.vb); gl.deleteBuffer(m.ib); } delete modelos[id]; };
     let QT = null; eu.descansa = () => { soltaAlvos(QT); QT = null; };
 
     /* v: {x,y,h,z,g,i,fov}; op: as opções do motor, mais cor (pincel) e solto (mundo: a beira some na névoa em vez de virar corte).

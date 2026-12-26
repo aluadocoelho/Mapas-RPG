@@ -1,0 +1,12 @@
+/* Tesouros do mestre (js/tesouros.js) */
+.tesouro{margin:.2rem 0 0}
+.tesouro .linha{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid color-mix(in srgb,var(--linha) 60%,transparent)}
+.tesouro .linha .it{border-bottom:0}
+.tesouro .conta{display:flex}.tesouro .conta button{width:34px;height:42px;font-size:1.25rem;line-height:1;color:var(--calmo);transition:color .2s}.tesouro .conta button:hover{color:var(--cor)}
+.achados{display:grid}.achados button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.8rem;align-items:center;min-height:40px;padding:0 .2rem;text-align:left;border-bottom:1px solid color-mix(in srgb,var(--linha) 60%,transparent);transition:color .2s}
+.achados button:hover,.achados button:focus-visible{color:var(--cor)}.achados b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.achados small{color:var(--calmo);font-size:.92rem;font-variant-numeric:tabular-nums}
+.retrato.bau{align-items:center}.retrato.bau .nota{margin:.1rem 0 0}
+.nota.rot{margin-top:.9rem}
+[data-tela=fichas] .forte{margin-top:.7rem;min-height:46px}
+.deixa{margin:1rem 0 .2rem;border-block:1px solid var(--linha)}.deixa summary{min-height:44px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;list-style:none;font-weight:500;transition:color .2s}.deixa summary:hover{color:var(--cor)}.deixa summary::-webkit-details-marker{display:none}.deixa summary::after{content:"";width:8px;height:8px;margin-right:6px;border:solid var(--calmo);border-width:0 1.5px 1.5px 0;transform:rotate(45deg);transition:transform .25s}.deixa[open] summary::after{transform:rotate(-135deg)}.deixa[open]{padding-bottom:.9rem}
+@media (pointer:coarse){.tesouro .conta button{width:42px}.achados button{min-height:44px}}

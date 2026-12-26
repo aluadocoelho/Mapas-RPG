@@ -1,0 +1,15 @@
+/* Mestre e jogador (js/papel.js): a entrada, o papel no cabeçalho e o que some para o jogador. */
+#papel{align-self:flex-start;margin-top:.35rem;padding:.2rem 0;color:var(--cor);font-size:.95rem;text-underline-offset:3px;transition:color .2s}#papel:hover{text-decoration:underline}
+body.recolhido #papel{visibility:hidden}
+body[data-papel=jogador] :is([data-aba=gerar],[data-aba=expandir],[data-aba=pintar],[data-aba=clima],[data-aba=guardar]),body[data-papel=jogador] :is(#desfaz,#refaz),body[data-papel=jogador] .so-mestre{display:none!important}
+#entrada{position:fixed;inset:0;z-index:70;display:grid;grid-template-columns:1fr 1fr;opacity:0;transition:opacity .3s ease;background:color-mix(in srgb,var(--fundo) 86%,transparent)}
+#entrada.on{opacity:1}
+#entrada button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.5rem;min-width:0;padding:2rem 1.5rem;color:var(--texto);text-align:center;transition:background-color .35s ease,color .25s}
+#entrada button+button{border-left:1px solid var(--linha)}
+#entrada svg{width:min(210px,34vw,34vh);height:auto;fill:none;stroke:var(--calmo);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;transition:stroke .3s,transform .4s ease}
+#entrada b{margin-top:1rem;font:var(--peso-t) clamp(2.6rem,6vw,4.6rem)/1 var(--titulo)}
+#entrada span{max-width:21rem;color:var(--calmo);font-size:1.15rem;text-wrap:balance}
+#entrada button:is(:hover,:focus-visible){background:color-mix(in srgb,var(--fundo) 60%,transparent);outline:0}#entrada button:is(:hover,:focus-visible) svg{stroke:var(--cor);transform:translateY(-6px)}#entrada button:is(:hover,:focus-visible) b{color:var(--cor)}
+@media (orientation:portrait),(max-width:640px){#entrada{grid-template-columns:1fr;grid-template-rows:1fr 1fr}#entrada button+button{border-left:0;border-top:1px solid var(--linha)}#entrada svg{width:min(150px,22vh)}#entrada b{margin-top:.4rem}}
+@media (prefers-reduced-motion:reduce){#entrada,#entrada *{transition:none}}
+#painel,#barra,#rumo,#olhar{transition:background-color .35s,border-color .35s,opacity .3s ease}body:has(#entrada) :is(#painel,#barra,#gestos,#rumo,#olhar,#escala,.subir){opacity:0}

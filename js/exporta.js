@@ -25,7 +25,7 @@
     const { $, E, V, Vi, mo, area, radio, el } = app, eu = {}, SEG = 6, FUNDE = 1, FPS = 24; let vez = 0, tempo = 0; const longe = () => app.vista === 'mundo', solta = () => longe() || Vi.on() || Vi.inclina();
     const temVideo = () => typeof VideoEncoder !== 'undefined' && !longe(), forma = () => E.sai === 'video' && temVideo() ? 'video' : E.sai === 'png' ? 'png' : 'leve', tipo = f => f === 'png' ? ['image/png', undefined, '.png'] : [leve[0], .9, leve[1]];
     // o que muda de um quadro para o outro: água, chuva e névoa
-    const temMovimento = () => { const m = app.mapa; if (m.luz.chuva > 0 || m.luz.nevoa > .02) return true; for (let i = 3; i < m.chaoB.length; i += 4 * 7) if (m.chaoB[i] > 40) return true; return false; };
+    const temMovimento = () => { const m = app.mapa; if (m.luz.chuva > 0 || m.luz.nevoa > .02 || m.terrenos && m.terrenos.some(t => M.TERRENOS[t.id].mexe)) return true; for (let i = 3; i < m.chaoB.length; i += 4 * 7) if (m.chaoB[i] > 40) return true; return false; };
     const teto = f => f === 'video' ? 8.3e6 : app.toque ? 16.7e6 : 1.2e8, lado = f => f === 'video' ? 4096 : f === 'leve' ? leve[3] : 16384;
     const quadro = () => { const re = recorte(), m = app.mapa; return re || { x: 0, y: 0, l: m.larg, a: m.alt }; }, par = v => Math.max(2, Math.round(v / 2) * 2);
     // tamanho final em pixels

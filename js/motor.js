@@ -14,15 +14,16 @@ uniform sampler2D uH; uniform int uSem; uniform vec2 uO; out vec4 o;
 float H(ivec2 p){ return max(0.,texelFetch(uH,clamp(p,ivec2(0),textureSize(uH,0)-1),0).r); }
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float ru=fbg((vec2(p)+.5+uO)/16.,4,.55,uSem)*1.6;
  o=vec4(H(p)/3.,ru,(H(p+ivec2(1,0))-H(p-ivec2(1,0)))*3.,(H(p+ivec2(0,1))-H(p-ivec2(0,1)))*3.); }`;
+  /* Cada camada da rede tem 16 canais, em quatro imagens. Uma por vez (uK), e não as quatro juntas: programa de várias saídas é compilado de novo no primeiro
+     desenho, e só este custava 2,5 s da primeira abertura. A conta de cada canal é a mesma (T-081). */
   const fsRede = (ent) => CAB + `
-uniform sampler2D uX0,uX1,uX2,uX3; uniform int uD,uRes; layout(std140) uniform Pesos{ mat4 W[144]; vec4 b[4]; };
-layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
-vec4 at(vec4 s){ return mix(s*.1,s,step(0.,s)); }
-void main(){ ivec2 p=ivec2(gl_FragCoord.xy), lim=textureSize(uX0,0)-1; vec4 s[4]; for(int k=0;k<4;k++) s[k]=b[k];
+uniform sampler2D uX0,uX1,uX2,uX3,uXk; uniform int uD,uK; layout(std140) uniform Pesos{ mat4 W[144]; vec4 b[4]; };
+out vec4 o;
+void main(){ ivec2 p=ivec2(gl_FragCoord.xy), lim=textureSize(uX0,0)-1; vec4 s=b[uK];
  for(int v=0;v<9;v++){ ivec2 q=clamp(p+ivec2(v%3-1,v/3-1)*uD,ivec2(0),lim);
-  ${(ent ? [0] : [0, 1, 2, 3]).map(e => `{ vec4 x=texelFetch(uX${e},q,0); int w=v*16+${e}*4; s[0]+=W[w]*x; s[1]+=W[w+1]*x; s[2]+=W[w+2]*x; s[3]+=W[w+3]*x; }`).join('\n  ')} }
- ${ent ? '' : 's[0]+=texelFetch(uX0,p,0); s[1]+=texelFetch(uX1,p,0); s[2]+=texelFetch(uX2,p,0); s[3]+=texelFetch(uX3,p,0);'}
- o0=at(s[0]); o1=at(s[1]); o2=at(s[2]); o3=at(s[3]); }`;
+  ${(ent ? [0] : [0, 1, 2, 3]).map(e => `s+=W[v*16+${e * 4}+uK]*texelFetch(uX${e},q,0);`).join(' ')} }
+ ${ent ? '' : 's+=texelFetch(uXk,p,0);'}
+ o=mix(s*.1,s,step(0.,s)); }`;
   const FS_SAIDA = CAB + `uniform sampler2D uX0,uX1,uX2,uX3,uH; uniform vec4 uW[4]; uniform float uB; out vec4 o;
 void main(){ ivec2 p=ivec2(gl_FragCoord.xy); float d=uB+dot(texelFetch(uX0,p,0),uW[0])+dot(texelFetch(uX1,p,0),uW[1])+dot(texelFetch(uX2,p,0),uW[2])+dot(texelFetch(uX3,p,0),uW[3]);
  float h=texelFetch(uH,p,0).r; o=vec4(d*smoothstep(.02,.35,h)); }`;
@@ -278,7 +279,14 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     // receitas dos ambientes compilam depois, sem ninguém esperar
     const preClima = () => { casas.forja(); M.CLIMA_ORD.forEach(c => M.CLIMAS[c].mat.forEach(m => receita(m.t))); };
     // a placa compila de novo quem escreve em vários alvos; um ponto invisível agora evita a travada no primeiro desenho
-    let quente = false; const aquece = async passo => { if (quente) return; quente = true; const l = ['terreno', 'parede'].concat(R ? ['rede0', 'rede'] : []); for (let i = 0; i < l.length; i++) { const n = l[i][0] === 'r' ? 4 : 3, a = alvo(Array.from({ length: n }, (_, k) => tex(1, 1, n === 4 || k === 1 ? gl.RGBA16F : gl.RGBA8, gl.NEAREST))); gl.bindTexture(gl.TEXTURE_2D, null); gl.disable(gl.BLEND); usa(l[i]); vai(a); if (n === 4) gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, R.ubos[l[i] === 'rede0' ? 0 : 1]); cheia(); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let t = 0; t < 400; t++) { await new Promise(r => setTimeout(r, 25)); if (gl.clientWaitSync(f, 0, 0) !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(f); solta(a); passo && passo(.6 + .4 * (i + 1) / l.length); } };
+    let quente = false; const aquece = async passo => { if (quente) return; quente = true; const l = ['terreno', 'parede', 'peca']; for (let i = 0; i < l.length; i++) { await esquenta(l[i]); passo && passo(.6 + .4 * (i + 1) / l.length); } };
+    const esquenta = async nome => { const a = alvo([0, 1, 2].map(k => tex(1, 1, k === 1 ? gl.RGBA16F : gl.RGBA8, gl.NEAREST))); gl.bindTexture(gl.TEXTURE_2D, null); gl.disable(gl.BLEND); usa(nome); vai(a); cheia(); const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let t = 0; t < 400; t++) { await new Promise(r => setTimeout(r, 25)); if (gl.clientWaitSync(f, 0, 0) !== gl.TIMEOUT_EXPIRED) break; } gl.deleteSync(f); solta(a); };
+    // o castelo visto de cima entra com o mundo: preparado enquanto o planeta nasce nos trabalhadores, atrás da espera. Sem isto a tela parava 0,9 s ao chegar perto do primeiro
+    let fora = null; const doFora = () => fora || (fora = M.fora.naDeCima({ gl, prog, usa, poe, vai })); let preparando = null;
+    eu.preparaFora = () => preparando || (preparando = M.fora && kp ? (async () => { doFora().forja(); while (!gl.getProgramParameter(progs.casteloC.p, kp.COMPLETION_STATUS_KHR)) await new Promise(r => setTimeout(r, 40)); if (!progs.casteloC.u) await esquenta('casteloC'); })().catch(e => console.warn(e)) : Promise.resolve());
+    /* o mesmo para um terreno especial (js/terrenos.js) que só existe em alguns mundos: a cópia dos sombreadores dele fica pronta atrás da espera, enquanto o planeta nasce.
+       Compilar em paralelo não basta para quem pinta em três alvos: a placa compila esses de novo no primeiro desenho, e parava a chegada por mais de um segundo */
+    const adiantados = {}; eu.preparaTerreno = id => adiantados[id] || (adiantados[id] = kp && !eu.nivel ? (async () => { Va.aquece(id); await Va.pronta(id, 12000); for (const n of ['terreno', 'peca']) if (progs[n + '@' + id]) await esquenta(n + '@' + id); })().catch(e => console.warn(e)) : Promise.resolve());
     /* us: ambientes usados no mapa; cada um soma 6 materiais ao fim da pilha. A pilha guarda as camadas já feitas: um ambiente novo só
        acrescenta as dele, e o computador simples as recebe uma por vez (eu.adianta). */
     const listaMat = id => { const g = M.TEMAS[id].mat.concat([M.ONDA]).map((m, i) => ({ ...m, s: i * 17 + 3 + id.length * 100 })), n = g.length; M.CLIMA_ORD.forEach((c, k) => M.climaTema(id, c).mat.forEach((m, i) => { g[n + k * 6 + i] = { ...m, s: 900 + k * 60 + i * 17 }; })); return { g, n }; }, N4 = M.CLIMA_ORD.length;
@@ -309,6 +317,8 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
       solta(tmp); gl.deleteFramebuffer(fb);
     }
     const pilha = lista => { const P = arrs(lista.length); faz(P, lista.map((m, i) => [m, i])); mips(P); return P; };
+    /* para o terreno especial que traz chão próprio (js/cidade-mar.js): a pilha dele, uma camada por vez, sem segurar a tela; e a do cenário, já pronta */
+    eu.oficina = { matDe: id => cacheMat[id], async pilha(lista) { const l = lista.map(m => progs[receita(m.t)]); if (kp) while (!l.every(q => q.u || gl.getProgramParameter(q.p, kp.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 30)); const P = arrs(lista.length); for (let i = 0; i < lista.length; i++) { faz(P, [[lista[i], i]]); await calma(); } mips(P); return P; } };
     prog('copia', VS_TELA, CAB + 'uniform sampler2D uX; out vec4 o; void main(){ o=texelFetch(uX,ivec2(gl_FragCoord.xy),0); o.a=floor(o.a)/4095.; }');
     // materiais a mais (js/materiais-gl.js): só gastam quando o mapa os usa
     const mat = eu.mat = M.MatMotor(eu, gl, { prog, progs, usa, poe, vai, tex, alvo, solta, faz, arrs, mips, passaCamada, receita, cheia });
@@ -324,12 +334,18 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     function texImg(img, mip) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); return t; }
     // a folha de cor em miniatura, 16 pontos por quadrado: basta para tirar o contorno das casas e viaja leve até o trabalhador (M.molde)
     const miudo = async (c, k) => ({ k, i: await createImageBitmap(c, { resizeWidth: Math.round(c.width * k), resizeHeight: Math.round(c.height * k), resizeQuality: 'medium' }) });
-    eu.carregaPecas = async (id, pac) => {
-      if (pacotes[id]) return pacotes[id];
-      const [c, r, b] = await Promise.all([pac.cor, pac.relevo, pac.brilho].map(abreImg));
-      const P = { l: pac.larg, a: pac.alt, d: pac.densidade, cor: texImg(c), rel: texImg(r), bri: texImg(b), img: { c, r, b }, fino: pac.leve ? { k: 16 / pac.densidade, i: await createImageBitmap(c) } : await miudo(c, 16 / pac.densidade), leve: !!pac.leve, por: {}, fam: {}, lista: pac.pecas };
+    // folha que chega no meio do voo: aberta fora da página e subida em faixas, com folga no meio. De uma vez só, parava a tela por meio segundo ou mais
+    const texAos = async bm => { const l = bm.width, a = bm.height, t = gl.createTexture(), liga = () => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t); }; liga(); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(l, a))) + 1, gl.RGBA8, l, a);
+      for (let y = 0; y < a; y += 256) { const h = Math.min(256, a - y); liga(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, l, h, gl.RGBA, gl.UNSIGNED_BYTE, bm); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); await umQuadro(); }
+      liga(); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.generateMipmap(gl.TEXTURE_2D); return t; };
+    const umQuadro = () => document.hidden ? M.folga() : new Promise(requestAnimationFrame); const abreFora = async u => createImageBitmap(await (await fetch(u)).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    eu.carregaPecas = async (id, pac, aos) => {
+      if (pacotes[id]) return pacotes[id]; let c, r, b, T = null, bm = null;
+      if (aos) try { bm = await Promise.all([pac.cor, pac.relevo, pac.brilho].map(abreFora)); T = []; for (const q of bm) T.push(await texAos(q)); [c, r, b] = [pac.cor, pac.relevo, pac.brilho].map(u => { const i = new Image(); i.src = u; return i; }); } catch (e) { console.warn(e); T = null; }
+      if (!T) [c, r, b] = await Promise.all([pac.cor, pac.relevo, pac.brilho].map(abreImg)); const c_ = T ? bm[0] : c, b_ = T ? bm[2] : b;
+      const P = { l: pac.larg, a: pac.alt, d: pac.densidade, cor: T ? T[0] : texImg(c), rel: T ? T[1] : texImg(r), bri: T ? T[2] : texImg(b), img: { c, r, b }, fino: pac.leve ? { k: 16 / pac.densidade, i: await createImageBitmap(c) } : await miudo(c_, 16 / pac.densidade), leve: !!pac.leve, por: {}, fam: {}, lista: pac.pecas };
       // cor média do que brilha, para a luz que a peça joga em volta
-      const e = 8, cv = document.createElement('canvas'); cv.width = Math.ceil(P.l / e); cv.height = Math.ceil(P.a / e); const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(c, 0, 0, cv.width, cv.height); const dc = x.getImageData(0, 0, cv.width, cv.height).data; x.globalCompositeOperation = 'copy'; x.drawImage(b, 0, 0, cv.width, cv.height); const db = x.getImageData(0, 0, cv.width, cv.height).data;
+      const e = 8, cv = document.createElement('canvas'); cv.width = Math.ceil(P.l / e); cv.height = Math.ceil(P.a / e); const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(c_, 0, 0, cv.width, cv.height); const dc = x.getImageData(0, 0, cv.width, cv.height).data; x.globalCompositeOperation = 'copy'; x.drawImage(b_, 0, 0, cv.width, cv.height); const db = x.getImageData(0, 0, cv.width, cv.height).data; if (bm) bm.forEach(q => q.close());
       for (const q of pac.pecas) {
         P.por[q.id] = q; (P.fam[q.familia] = P.fam[q.familia] || []).push(q); q.lx = q.w / P.d; q.ly = q.h / P.d;
         if (q.luz) { let R = 0, G = 0, B = 0, S = 0, X = 0, Y = 0; for (let j = q.y / e | 0; j < (q.y + q.h) / e; j++) for (let i = q.x / e | 0; i < (q.x + q.w) / e; i++) { const k = (j * cv.width + i) * 4, w = db[k] / 255 * dc[k + 3] / 255; if (w < .04) continue; R += w * Math.pow(dc[k] / 255, 1.8); G += w * Math.pow(dc[k + 1] / 255, 1.8); B += w * Math.pow(dc[k + 2] / 255, 1.8); S += w; X += w * i; Y += w * j; }
@@ -349,13 +365,18 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     eu.somaPecas = async (id, pac, ter = '') => {
       const V = pacotes[id], nome = ter || 'sombrios'; if (!V || pac.densidade !== V.d || pac.larg > V.l) return V; const de = V.partes || [{ nome: '', img: V.img, fino: V.fino.i, a: V.a, lista: V.lista }]; if (de.some(p => p.nome === nome)) return V;
       let fica = de; const cabe = () => fica.reduce((s, p) => s + p.a, 0) + pac.alt <= gl.getParameter(gl.MAX_TEXTURE_SIZE); while (!cabe()) { const v = fica.filter(p => p.ter).sort((a, b) => a.uso - b.uso)[0]; if (!v) return V; fica = fica.filter(p => p !== v); }
-      await eu.carregaPecas(id + '+', pac); const S = pacotes[id + '+'], k = V.fino.k; delete pacotes[id + '+']; const partes = [...fica, { nome, ter, img: S.img, fino: S.fino.i, a: S.a, lista: S.lista, uso: performance.now() }]; for (const q of S.lista) { q.img = S.img; q.som = !ter; if (ter) q.ter = ter; q.y0 = 0; }
-      const N = { ...V, a: partes.reduce((s, p) => s + p.a, 0), soma: partes.some(p => p.nome === 'sombrios'), partes, por: {}, fam: {}, lista: partes.flatMap(p => p.lista) };
+      await eu.carregaPecas(id + '+', pac, true); await umQuadro(); const S = pacotes[id + '+']; delete pacotes[id + '+']; const partes = [...fica, { nome, ter, img: S.img, fino: S.fino.i, a: S.a, lista: S.lista, uso: performance.now() }]; for (const q of S.lista) { q.img = S.img; q.som = !ter; if (ter) q.ter = ter; q.y0 = 0; }
+      const N = await remonta(id, V, S, de, partes); await umQuadro(); return N; // quem espera por ela manda o pacote ao trabalhador, e isso já ocupa um quadro
+    };
+    // tira as folhas destes terrenos: a placa recebe de volta o que elas ocupavam, e quem ficou só muda de altura
+    eu.tiraPecas = async (id, ters) => { const V = pacotes[id]; if (!V || !V.partes) return V; const partes = V.partes.filter(p => !p.ter || !ters.includes(p.ter)); return partes.length === V.partes.length ? V : remonta(id, V, null, V.partes, partes); };
+    async function remonta(id, V, S, de, partes) {
+      const k = V.fino.k, N = { ...V, a: partes.reduce((s, p) => s + p.a, 0), soma: partes.some(p => p.nome === 'sombrios'), partes, por: {}, fam: {}, lista: partes.flatMap(p => p.lista) };
       const cola = (c, meia) => { const w = meia ? V.l >> 1 : V.l, h = meia ? N.a >> 1 : N.a, t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(w, h))) + 1, gl.RGBA8, w, h); /* o que já está na placa é copiado dentro dela: subir a folha inteira de novo parava o voo por um ou dois segundos */ const qual = { c: 'cor', r: 'rel', b: 'bri' }[c], fb = gl.createFramebuffer(), ondeV = new Map(); { let u = 0; for (const p of de) { ondeV.set(p, u); u += p.a; } } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, fb); let y = 0; for (const p of partes) { const velho = ondeV.has(p), y0 = velho ? ondeV.get(p) : 0; gl.framebufferTexture2D(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, (velho ? V : S)[qual], 0); if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE) gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, 0, meia ? y >> 1 : y, 0, meia ? y0 >> 1 : y0, velho ? w : meia ? S.l >> 1 : S.l, meia ? p.a >> 1 : p.a); else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, meia ? y >> 1 : y, gl.RGBA, gl.UNSIGNED_BYTE, p.img[c]); y += p.a; } gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.deleteFramebuffer(fb); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.generateMipmap(gl.TEXTURE_2D); return t; };
-      N.cor = cola('c'); N.rel = cola('r'); N.bri = cola('b', true); for (const P of [V, S]) for (const k of ['cor', 'rel', 'bri']) gl.deleteTexture(P[k]);
+      N.cor = cola('c'); N.rel = cola('r'); N.bri = cola('b', true); for (const P of S ? [V, S] : [V]) for (const k of ['cor', 'rel', 'bri']) gl.deleteTexture(P[k]);
       const f = new OffscreenCanvas(V.fino.i.width, Math.round(N.a * k)), g = f.getContext('2d'); let y = 0; for (const p of partes) { g.drawImage(p.fino, 0, y * k); if (p.nome) for (const q of p.lista) { q.y += y - q.y0; q.y0 = y; } y += p.a; for (const q of p.lista) { N.por[q.id] = q; (N.fam[q.familia] = N.fam[q.familia] || []).push(q); } } N.fino = { k, i: await createImageBitmap(f) };
       pacotes[id] = N; if (eu.sujaPecas) eu.sujaPecas(); return N;
-    };
+    }
     // a folha deste terreno está na placa? Conta como uso, para ela não ser a próxima a sair
     eu.temFolha = (id, ter) => { const p = pacotes[id] && pacotes[id].partes && pacotes[id].partes.find(p => p.ter === ter); if (p) p.uso = performance.now(); return !!p; };
     eu.pecas = () => pacotes[eu.tema] || null;
@@ -454,11 +475,11 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     // inteiro: quem chama quer o relevo final já no primeiro desenho
     eu.mapa = (m, desliza, inteiro) => {
       if (desliza && anda(m)) return; baixo(m); eu.vez.desliza = false; eu.vez.mapa++;
-      if (D) { larga(D); if (D.vago) larga(D.vago); [D.c, D.sb, D.pr.t].filter(Boolean).forEach(t => gl.deleteTexture(t.t)); [D.ent, D.r0, D.r1].forEach(solta); }
+      if (D) { larga(D); if (D.vago) larga(D.vago); [D.c, D.sb, D.pr.t].filter(Boolean).forEach(t => gl.deleteTexture(t.t)); [D.ent, D.r0, D.r1].forEach(solta); [D.r0, D.r1].forEach(r => r.um.forEach(q => gl.deleteFramebuffer(q.fb))); }
       const l = m.l, a = m.a; D = { m, l, a_: a, lx: l, ay: a, fila: [], falta: [], fase: 1, pr: pontos(m, 1), ...crus(l, a, !!m.masc), ...feitos(l, a) };
       // máscara: vermelho = já aberto, verde = lugar fechado (luz de dentro)
       const k = m.masc; gl.bindTexture(gl.TEXTURE_2D, D.k.t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, k ? l : 1, k ? a : 1, gl.RG, gl.UNSIGNED_BYTE, k || new Uint8Array([255, m.tipo === 'dentro' ? 255 : 0]));
-      const f = gl.RGBA16F, quatro = () => alvo([0, 1, 2, 3].map(() => tex(l, a, f, gl.NEAREST)));
+      const f = gl.RGBA16F, quatro = () => { const r = alvo([0, 1, 2, 3].map(() => tex(l, a, f, gl.NEAREST))); r.um = r.ts.map(t => alvo([t])); return r; }; // um: a mesma imagem, sozinha no alvo
       D.ent = alvo([tex(l, a, f, gl.NEAREST)]); D.r0 = quatro(); D.r1 = quatro();
       eu.suja(null); eu.sujaPecas(); eu.mexidos = [];
       // computador simples: o mapa novo também chega por fases, primeiro o relevo de rascunho
@@ -496,7 +517,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
         if (alto) {
           const para = () => { gl.disable(gl.SCISSOR_TEST); };
           usa('entrada'); corte(D.ent, 24, 1, alto); poe({ uH: D.h, uSem: sem, uO }); cheia(); let de = D.ent, pa = D.r0;
-          for (const [k, d] of R.dil.entries()) { const p = usa(k ? 'rede' : 'rede0'); if (p.ub === undefined) { p.ub = gl.getUniformBlockIndex(p.p, 'Pesos'); gl.uniformBlockBinding(p.p, p.ub, 0); } gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, R.ubos[k]); corte(pa, 24, 1, alto); const t = de.ts; poe({ uX0: t[0], uX1: t[1] || t[0], uX2: t[2] || t[0], uX3: t[3] || t[0], uD: d }); cheia(); de = pa; pa = pa === D.r0 ? D.r1 : D.r0; { para(); yield; gl.disable(gl.BLEND); } }
+          for (const [k, d] of R.dil.entries()) { const p = usa(k ? 'rede' : 'rede0'); if (p.ub === undefined) { p.ub = gl.getUniformBlockIndex(p.p, 'Pesos'); gl.uniformBlockBinding(p.p, p.ub, 0); } gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, R.ubos[k]); const t = de.ts; for (let c = 0; c < 4; c++) { corte(pa.um[c], 24, 1, alto); poe({ uX0: t[0], uX1: t[1] || t[0], uX2: t[2] || t[0], uX3: t[3] || t[0], uXk: t[c] || t[0], uD: d, uK: c }); cheia(); } de = pa; pa = pa === D.r0 ? D.r1 : D.r0; { para(); yield; gl.disable(gl.BLEND); } }
           usa('saida'); corte(D.e, 0, 1, alto); const t = de.ts; poe({ uX0: t[0], uX1: t[1], uX2: t[2], uX3: t[3], uH: D.h, uW: R.W, uB: R.b }); cheia();
         }
         alturas(r, mg_[1], mg_[2]);
@@ -543,7 +564,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     const HEX3 = h => M.hex(h), US = M.uniSombra(), corClima = (cls, clT) => ({ uAgC: clT.flatMap(c => c.agua.flatMap(HEX3)), uEsC: clT.flatMap(c => HEX3(c.espuma)), uTopoC: clT.map(c => c.topo), uPoeC: clT.map(c => c.poe), uCob: cls.map(c => c.cobre[0]), uCoC: cls.flatMap(c => HEX3(c.cobre[1])) });
     let CL = null, deQuem; const CLde = () => { const T = M.TEMAS[eu.tema]; if (!CL || deQuem !== T) { deQuem = T; const cls = M.CLIMA_ORD.map(c => M.climaTema(eu.tema, c)); CL = corClima(cls, cls.concat(M.SOMBRA_ORD.map(c => M.CLIMAS[c]))); } return CL; };
     // terreno, tapetes, muros e peças em camadas: cor, relevo e brilho
-    let fora = null; function camadas(q, V, z, tempo, soChao) {
+    function camadas(q, V, z, tempo, soChao) {
       const T = M.TEMAS[eu.tema], mat = materiais(eu.tema, D.us), m = D.m, P = pacotes[eu.tema], MT = [m.larg, m.alt], sem = m.semNum % 9973, S = [q.l, q.a], nor = D.nor.ts[0];
       const com = { uV: V, uZ: z, uM: MT, uT2: S, uSem: sem, uT: tempo, uO: [m.ox, m.oy], uK: D.k, uCli: D.c, uTemC: D.us.some(z => z) ? 1 : 0, uSom: D.sb, uTemS: D.us.length > N4 ? 1 : 0, ...US, ...vao() };
       gl.disable(gl.BLEND); const PL = m.pele && eu.mat.chao(m); usa(PL ? 'terrenoP' : 'terreno'); vai(q.g); poe({ ...com, ...(PL || {}), uR: nor, uA: D.a, uB: D.b, uC: mat.cor, uN: mat.nor, uDobra: T.dobra, uNeve: T.neve, uAg: T.agua.flatMap(HEX3), uEsp: HEX3(T.espuma), uOnda: T.ondas, uBC: mat.base, ...CLde() }); cheia();
@@ -556,7 +577,7 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
         // com material novo, a sombra no chão é de todos, e cada um tem o seu corpo
         if (I.tapa && I.seg) { vai(q.seg); gl.clear(gl.COLOR_BUFFER_BIT); usa('seg'); gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE); gl.bindVertexArray(vaoS); campo(I.seg); usa('parede'); vai(q.g); } if (I.seg) { poe({ uPasso: 1 }); cheia(); } if (I.mur) eu.mat.desenha(com, w, nor);
       }
-      if (jC) { pecas(I.chato, I.baixas); casas.cima(jC, q, com, { uR: nor, uCob: CLde().uCob, uCoC: CLde().uCoC, uPe: M.tintaPeca(M.TEMAS[eu.tema]), uNoi: eu.noite || 0 }); pecas(I.chato + I.baixas, I.pe - I.baixas); } else pecas(I.chato, I.pe); gl.disable(gl.BLEND); if (M.fora) { if (!fora) fora = M.fora.naDeCima({ gl, prog, usa, poe, vai }); fora(q, com, m, mat, CLde(), eu.L ? eu.L.noite : 0); }
+      if (jC) { pecas(I.chato, I.baixas); casas.cima(jC, q, com, { uR: nor, uCob: CLde().uCob, uCoC: CLde().uCoC, uPe: M.tintaPeca(M.TEMAS[eu.tema]), uNoi: eu.noite || 0 }); pecas(I.chato + I.baixas, I.pe - I.baixas); } else pecas(I.chato, I.pe); gl.disable(gl.BLEND); if (M.fora) { doFora()(q, com, m, mat, CLde(), eu.L ? eu.L.noite : 0); }
       return com;
     }
     // só as camadas, sem luz: é o que a vista inclinada veste
@@ -583,7 +604,15 @@ void main(){ vec2 g=gl_FragCoord.xy; if(uVira>.5) g.y=uTela.y-g.y; vec2 px=g+uMa
     };
 
     // ---------- retrato: desenha fora da tela e devolve os pontos, para o mundo colar como ladrilho
-    let rt = null; eu.retrato = (v, op) => { if (!op.rapido) eu.termina(); if (!rt || rt.l !== v.l || rt.a !== v.a) { if (rt) solta(rt.d); rt = { l: v.l, a: v.a, d: alvo([tex(v.l, v.a, gl.RGBA8)]), b: new Uint8Array(v.l * v.a * 4) }; } const fz = eu.fantasma; eu.fantasma = null; eu.sujaPecas(); eu.quadro(v, { ...op, pincel: null, papel: 0, nitido: 1 }, rt.d); eu.fantasma = fz; eu.sujaPecas(); vai(rt.d); gl.readPixels(0, 0, v.l, v.a, gl.RGBA, gl.UNSIGNED_BYTE, rt.b); return rt; };
+    let rt = null; const retrata = (v, op) => { if (!op.rapido) eu.termina(); if (!rt || rt.l !== v.l || rt.a !== v.a) { if (rt) solta(rt.d); rt = { l: v.l, a: v.a, d: alvo([tex(v.l, v.a, gl.RGBA8)]), b: new Uint8Array(v.l * v.a * 4) }; } const fz = eu.fantasma; eu.fantasma = null; eu.sujaPecas(); eu.quadro(v, { ...op, pincel: null, papel: 0, nitido: 1 }, rt.d); eu.fantasma = fz; eu.sujaPecas(); vai(rt.d); return rt; };
+    eu.retrato = (v, op) => { retrata(v, op); gl.readPixels(0, 0, v.l, v.a, gl.RGBA, gl.UNSIGNED_BYTE, rt.b); return rt; };
+    /* O mesmo retrato sem esperar pela placa (T-075): ela copia os pontos para um buffer dela e uma cerca avisa quando acabou. veio() diz se já dá para pegar;
+       pega() devolve { l, a, b }, que vale até o próximo; larga() desiste. */
+    eu.retratoDepois = (v, op) => {
+      retrata(v, op); const l = v.l, a = v.a, n = l * a * 4, p = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); gl.readPixels(0, 0, l, a, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      let s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); const larga = () => { if (!s) return; gl.deleteSync(s); gl.deleteBuffer(p); s = null; };
+      return { veio: () => { if (!s) return true; return gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED; }, larga, pega() { if (!s) return null; if (!lido || lido.length !== n) lido = new Uint8Array(n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, p); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, lido); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); larga(); return { l, a, b: lido }; } };
+    }; let lido = null;
 
     // ---------- exportação em ladrilhos. re: só um retângulo do mapa, em quadrados
     eu.exporta = async (px, op, passo, re) => {

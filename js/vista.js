@@ -18,9 +18,11 @@
     const plano = (c, x, y, h = 0) => { const [p, d] = c.raio(x, y), t = (h - p[2]) / Math.min(d[2], -.03); return [p[0] + d[0] * t, p[1] + d[1] * t]; };
 
     // ---------- carregar: só na primeira vez que alguém inclina
-    eu.prepara = async cen => { if (!In) In = M.Inclinado(mo, tela); const l = [In.pronto(p => o.avanca(.15 + p * .85))]; if (!In.modelos[cen]) l.push((async () => { if (!PAC[cen]) await script('modelos/' + cen + '.js'); if (PAC[cen]) { await In.carregaModelos(cen, PAC[cen]); PAC[cen] = null; } })()); if (temSom(cen)) l.push((async () => { const id = cen + '_sombrios'; if (!PAC[id]) await script('modelos/' + id + '.js'); if (PAC[id]) await In.carregaModelos(id, PAC[id]); else In.modelos[id] = { por: {} }; PAC[id] = null; })()); for (const t of terrenosDe(cen)) l.push(eu.modeloTerreno(cen, t)); await Promise.all(l); };
+    const temCastelo = () => { const m = mapa(); return !!(m && M.fora && (m.mundo || m.mundoVivo || M.fora.lista(m).length)); };
+    eu.prepara = async cen => { if (!In) In = M.Inclinado(mo, tela); if (temCastelo()) In.comCastelo(); /* com os outros, e não sozinho no primeiro desenho (T-081) */ const l = [In.pronto(p => o.avanca(.15 + p * .85))]; if (!In.modelos[cen]) l.push((async () => { if (!PAC[cen]) await script('modelos/' + cen + '.js'); if (PAC[cen]) { await In.carregaModelos(cen, PAC[cen]); PAC[cen] = null; } })()); if (temSom(cen)) l.push((async () => { const id = cen + '_sombrios'; if (!PAC[id]) await script('modelos/' + id + '.js'); if (PAC[id]) await In.carregaModelos(id, PAC[id]); else In.modelos[id] = { por: {} }; PAC[id] = null; })()); for (const t of terrenosDe(cen)) l.push(eu.modeloTerreno(cen, t)); await Promise.all(l); };
     // a folha de um terreno especial traz as suas malhas; só pesa para quem já inclinou
     eu.modeloTerreno = async (cen, ter) => { const id = cen + '_' + ter, T = M.TERRENOS[ter], f = T ? T.folhas[cen] : id; if (!In || In.modelos[id] || !f) return; if (T) { In.aqueceTerreno(ter); await In.terrenoPronto(ter); } if (!PAC[f]) await script('modelos/' + f + '.js'); if (PAC[f]) await In.carregaModelos(id, PAC[f]); else In.modelos[id] = { por: {} }; PAC[f] = null; };
+    eu.largaTerreno = (cen, ter) => { if (In) In.largaModelos(cen + '_' + ter); }; eu.esquece = () => { if (In && !eu.on()) In.esquece(); };
     const terrenosDe = cen => { const P = mo.pecas(); return ((P && P.partes) || []).filter(p => p.ter).map(p => p.ter); };
     const temSom = cen => { const P = mo.pecas(); return !!(P && P.soma && In && !In.modelos[cen + '_sombrios']); }; // as peças dos domínios sombrios têm pacote de modelos próprio
     async function vai(liga) {
@@ -44,6 +46,8 @@
     eu.foto = (op, L, Al, passo) => { const r = area(), v = visao(L / r.width); return In.foto(v, { ...op, solto: !!op.mundo }, L, Al, passo); };
     // de quadrado do mapa para a tela, em cima do chão
     eu.ponto = (x, y, h, c = cam()) => { const m = mapa(), z = h === undefined ? In.chao(M.lim(x, 0, m.larg), M.lim(y, 0, m.alt)) : h; return c.proj([x, y, z]); };
+    eu.giro = () => C.g;
+    eu.raio = (x, y) => { const r = area(); return cam().raio(x - r.left, y - r.top); };
     eu.regua = () => { const c = cam(); return (x, y, h) => eu.ponto(x, y, h, c); };
     eu.chao = (x, y) => { const r = area(), c = cam(), p = In.aponta(c, x - r.left, y - r.top); if (p) return { x: p[0], y: p[1] }; const q = plano(c, x - r.left, y - r.top); return { x: q[0], y: q[1] }; };
     // muro debaixo do cursor: procura do alto para o pé, porque o de cima está mais perto do olho

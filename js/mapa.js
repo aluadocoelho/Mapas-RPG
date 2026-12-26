@@ -25,7 +25,9 @@ M.parte(function (M) {
   M.novoId = p => p + Date.now().toString(36) + (Math.random() * 1e6 | 0).toString(36);
   const num1 = v => Number.isFinite(+v) ? +v : 0, txt = (v, n) => String(v === undefined || v === null ? '' : v).slice(0, n), corOk = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '';
   // só passa o que se conhece: estes dados podem vir de um arquivo de outra pessoa
-  M.limpaSer = o => { const s = { id: txt(o.id, 40) || M.novoId('s'), k: txt(o.k, 16) || 'outro', n: txt(o.n, 60), x: num1(o.x), y: num1(o.y), t: M.lim(num1(o.t) || 1, .25, 12), s: txt(o.s, 24), c: corOk(o.c), g: num1(o.g), l: /^[ain]$/.test(o.l) ? o.l : 'n' }; if (typeof o.i === 'string' && o.i.length < 3e5 && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(o.i)) s.i = o.i; if (Array.isArray(o.v)) s.v = [num1(o.v[0]), num1(o.v[1])]; if (o.nota) s.nota = txt(o.nota, 600); if (Array.isArray(o.m)) s.m = o.m.slice(0, 12).map(q => txt(q, 24)); if (o.oc) s.oc = 1; return s; };
+  // o que há dentro (js/tesouros.js)
+  const limpaTe = o => { if (!o || typeof o !== 'object') return null; const t = {}, it = (Array.isArray(o.it) ? o.it : []).slice(0, 40).filter(q => q && q.n).map(q => ({ ...(q.i ? { i: txt(q.i, 60) } : {}), n: txt(q.n, 60), q: M.lim(Math.round(num1(q.q)) || 1, 1, 999) })); if (it.length) t.it = it; if (o.mo) t.mo = txt(o.mo, 60); if (o.tr && typeof o.tr === 'object') t.tr = { cd: M.lim(Math.round(num1(o.tr.cd)), 0, 99) }; if (o.ar) t.ar = txt(o.ar, 200); if (o.mi) t.mi = 1; if (o.ab) t.ab = 1; return t; };
+  M.limpaSer = o => { const s = { id: txt(o.id, 40) || M.novoId('s'), k: txt(o.k, 16) || 'outro', n: txt(o.n, 60), x: num1(o.x), y: num1(o.y), t: M.lim(num1(o.t) || 1, .25, 12), s: txt(o.s, 24), c: corOk(o.c), g: num1(o.g), l: /^[ain]$/.test(o.l) ? o.l : 'n' }; if (typeof o.i === 'string' && o.i.length < 3e5 && /^data:image\/(png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(o.i)) s.i = o.i; if (Array.isArray(o.v)) s.v = [num1(o.v[0]), num1(o.v[1])]; if (o.nota) s.nota = txt(o.nota, 600); if (Array.isArray(o.m)) s.m = o.m.slice(0, 12).map(q => txt(q, 24)); if (o.oc) s.oc = 1; if (o.do) s.do = txt(o.do, 24); /* de que jogador ela é (js/papel.js) */ if (o.al) s.al = 1; /* em cima da pista alta */ if (o.te) { const t = limpaTe(o.te); if (t) s.te = t; } if (o.pf) s.pf = txt(o.pf, 24); if (o.mim) s.mim = txt(o.mim, 24); if (o.fi && /^(dnd|cons)$/.test(o.fi.j)) s.fi = { j: o.fi.j, id: txt(o.fi.id, 40), d: txt(o.fi.d, 90), ...(Array.isArray(o.fi.v) ? { v: [num1(o.fi.v[0]), num1(o.fi.v[1])] } : {}) }; /* de que personagem ela veio (js/personagem.js) */ return s; };
   // l: lado da ficha, aliado (a), inimigo (i) ou neutro (n)
   // f: ponto só de chegada. par: o outro ponto. la: onde ele mora quando não é neste andar, { d: lugar por dentro, z: andar }
   M.limpaPortal = o => ({ id: txt(o.id, 40) || M.novoId('p'), k: txt(o.k, 16) || 'circulo', n: txt(o.n, 60), x: num1(o.x), y: num1(o.y), t: M.lim(num1(o.t) || 1, .25, 12), c: corOk(o.c), g: num1(o.g), par: o.par ? txt(o.par, 40) : null, la: o.la && typeof o.la === 'object' ? { d: txt(o.la.d, 40), z: Math.round(M.lim(num1(o.la.z), -20, 40)) } : null, ...(o.f ? { f: 1 } : {}), ...(o.pl ? { pl: txt(o.pl, 40) } : {}) }); // pl: o plano aonde este ponto leva; par, então, é um ponto de lá
@@ -94,6 +96,8 @@ M.parte(function (M) {
     eu.refaz = m => pos < passos.length ? anda(m, passos[pos++], 1) : null;
     // em que andar aconteceu o próximo passo, para ir até lá antes de desfazer
     eu.andar = k => { const p = k < 0 ? passos[pos - 1] : passos[pos]; return !p || p.o || p.cj ? undefined : p.f ? p.z && p.z[k < 0 ? 0 : 1] : p.t ? p.t[0].z : p.z; };
+    // algum passo guarda este conjunto de andares por dentro? Então ele não pode ser trocado por uma cópia relida
+    eu.segura = cj => passos.some(p => p.f || p.mais || p.cj === cj || p.t && p.t.some(m => m.cj === cj));
     eu.proximo = k => (k < 0 ? passos[pos - 1] : passos[pos]) || null;
     eu.pode = () => [pos > 0, pos < passos.length]; eu.limpa = () => { passos = []; pos = 0; ab = null; avisa && avisa(); };
     return eu;
@@ -134,6 +138,19 @@ M.parte(function (M) {
     m.nomes = (Array.isArray(j.nomes) ? j.nomes : []).slice(0, 900).filter(q => q && (q.k === 'divisa' ? Array.isArray(q.pts) : M.LETRA[q.k])).map(q => ({ k: q.k, t: String(q.t || '').slice(0, 60), x: N(q.x), y: N(q.y), ...(q.e ? { e: M.lim(N(q.e), .3, 4) } : {}), ...(q.pts ? { pts: q.pts.map(p => [N(p[0]), N(p[1])]) } : {}) }));
     m.seres = M.limpaSeres(j.seres); m.portais = M.limpaPortais(j.portais); m.veu = M.limpaVeu(j.veu); m.z = Math.round(M.lim(N(j.z), -20, 40)); m.andar = txt(j.andar, 40); m.cj = null; m.ox = Math.round(+j.ox) || 0; m.oy = Math.round(+j.oy) || 0;
     m.nome = String(j.nome || ''); m.luz = { hora: N(j.luz && j.luz.hora), nevoa: M.lim(N(j.luz && j.luz.nevoa), 0, 1), chuva: M.lim(N(j.luz && j.luz.chuva), 0, 1) }; m.paredes = (j.paredes || []).map(w => M.limpaMuro({ x1: N(w[0]), y1: N(w[1]), x2: N(w[2]), y2: N(w[3]), t: N(w[4]) }, w[5], w[6])); m.pecas = (j.pecas || []).map(o => ({ p: String(o[0]), x: N(o[1]), y: N(o[2]), g: N(o[3]), e: M.lim(N(o[4]) || 1, .1, 5), f: !!o[5], ...(o[6] ? { t: +o[6] === 2 ? 2 : 1 } : {}), ...(o[7] ? { z: N(o[7]) } : {}) })); return m;
+  };
+
+  /* ---------- mundos prontos (T-081): o esqueleto do planeta que este aparelho já calculou. É só atalho: a semente refaz tudo, e quem não tem disco segue sem ele.
+     Fica num banco à parte, para não misturar com os mapas da pessoa. A chave leva o texto do gerador: gerador novo não usa mundo velho. */
+  const MB = 4; let mb = null, marca = ''; const conta = t => { let h = 0x811c9dc5; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0).toString(36); };
+  const chaveM = p => { marca = marca || conta(String(GENESE)); return [marca, p.pn ? conta(p.pn) : '', p.k].join('|'); }, abreM = () => mb || (mb = new Promise((ok, no) => { const r = indexedDB.open('mapas-rpg-mundos', 1); r.onupgradeneeded = () => r.result.createObjectStore('mundos', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = r.onblocked = () => no(r.error || new Error('sem disco')); }));
+  const pedeM = async (modo, f) => { const b = await abreM(); return new Promise((ok, no) => { const t = b.transaction('mundos', modo), r = f(t.objectStore('mundos')); t.oncomplete = () => ok(r && r.result); t.onerror = t.onabort = () => no(t.error); }); }, ordem = l => { const C = window.CARGA; if (!C) return []; if (l) C.poe('mundos', l); return l || C.le('mundos') || []; };
+  M.mundos = {
+    async pega(p) { try { const id = chaveM(p), r = await pedeM('readonly', s => s.get(id)); if (!r || !r.D || r.D.sem !== p.sem || !r.D.lugares) return null; ordem([...ordem().filter(k => k !== id), id]); return r.D; } catch (e) { return null; } },
+    // os últimos MB ficam; o resto sai, e com ele o que é de um gerador antigo
+    async poe(p, D) { try { const id = chaveM(p), l = [...ordem().filter(k => k !== id && k.startsWith(marca)), id].slice(-MB); await pedeM('readwrite', s => { const r = s.put({ id, D }); s.getAllKeys().onsuccess = e => { for (const k of e.target.result) if (!l.includes(k)) s.delete(k); }; return r; }); ordem(l); } catch (e) { /* disco cheio ou proibido: o mundo nasce de novo na próxima vez */ } },
+    quantos: () => ordem().length,
+    async limpa() { try { await pedeM('readwrite', s => s.clear()); ordem([]); } catch (e) { /* nada guardado */ } }
   };
 
   // ---------- guarda no navegador (IndexedDB)

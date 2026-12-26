@@ -7,6 +7,8 @@ def ve(nome, ok, extra=''): print(('certo  ' if ok else 'FALHOU ') + nome, extra
 URL = 'file:///' + os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'index.html')).replace('\\', '/')
 # um quadro de teste desenhado na hora: metade azul, metade laranja
 RETRATO = "()=>{const c=document.createElement('canvas');c.width=640;c.height=900;const g=c.getContext('2d');g.fillStyle='#2a5fae';g.fillRect(0,0,640,900);g.fillStyle='#f2a35b';g.beginPath();g.arc(320,330,190,0,7);g.fill();g.fillStyle='#20140c';g.fillRect(240,290,40,40);g.fillRect(360,290,40,40);return c.toDataURL('image/png').split(',')[1]}"
+# espera a câmera parar de descer: com a máquina cheia isso passa de dois segundos e meio
+ASSENTA = '''() => new Promise(r => { let u = '', n = 0; const t0 = performance.now(), v = () => { const A = M.app; try { const q = A.Vi.on() ? A.Vi.ponto(5, 5).map(k => k.toFixed(1)).join() : ''; const ar = A.area(), e = document.elementFromPoint(ar.left + ar.width / 2, ar.top + ar.height / 2), k = q && (a => Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]) / Math.hypot(a[2][0] - a[0][0], a[2][1] - a[0][1]))([A.Vi.ponto(5, 5), A.Vi.ponto(5, 6), A.Vi.ponto(6, 5)]); n = q && q === u && !A.Vi.aguarda && e && e.id === 'tela' && Math.abs(k - 1) > .03 ? n + 1 : 0; u = q; n > 12 || performance.now() - t0 > 25000 ? r(1) : setTimeout(v, 40); } catch (e) { performance.now() - t0 > 25000 ? r(0) : setTimeout(v, 100); } }; v(); })'''
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel='chrome', headless=True, args=['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'])
     def abre(cel=False):
@@ -71,7 +73,7 @@ with sync_playwright() as pw:
     if 'inclina' in so:
         abre(); mapa(); g.click('[data-aba=fichas]'); perto(46); X, Y = meio()
         for a in [('Personagens', 'Guerreira', X - 4, Y), ('Personagens', 'Mago', X - 5, Y + 2), ('Monstros', 'Goblin', X - 1, Y + 1), ('Monstros', 'Dragão adulto', X + 4, Y - 1), ('Monstros', 'Ogro', X + 1, Y + 4)]: poe(*a)
-        g.keyboard.press('Escape'); g.click('#olhar [data-v=lado]'); g.wait_for_function('M.app.Vi.on()'); espera(2500); ve('ligou a inclinada', js('M.app.Vi.on()')); foto('inclina_1'); p = js("n=>{const s=M.app.mapa.seres.find(q=>q.n===n),r=M.app.area(),q=M.app.Vi.ponto(s.x,s.y);return [r.left+q[0],r.top+q[1]]}", 'Goblin')
+        g.keyboard.press('Escape'); g.click('#olhar [data-v=lado]'); g.wait_for_function('M.app.Vi.on()'); js(ASSENTA); espera(150); ve('ligou a inclinada', js('M.app.Vi.on()')); foto('inclina_1'); p = js("n=>{const s=M.app.mapa.seres.find(q=>q.n===n),r=M.app.area(),q=M.app.Vi.ponto(s.x,s.y);return [r.left+q[0],r.top+q[1]]}", 'Goblin')
         g.mouse.move(p[0], p[1] - 12); g.mouse.down(); g.mouse.move(p[0] + 60, p[1] - 6, steps=4); g.mouse.move(p[0] + 130, p[1] + 10, steps=6); espera(100); foto('inclina_2'); s = S('Goblin'); g.mouse.up(); espera(); ve('arrasta na inclinada', S('Goblin') != s and S('Goblin')[0] % 1 == .5, [s, S('Goblin')]); g.keyboard.press('Control+z'); espera(); ve('desfaz na inclinada', S('Goblin') == s); g.click('#olhar [data-v=cima]') if g.locator('#olhar [data-v=cima]').count() else js('M.app.Vi.quer=false'); c.close()
 
     if 'mundo' in so:
@@ -86,7 +88,7 @@ with sync_playwright() as pw:
             for i in range(1, n + 1): toque('touchMove', [[a[0] + (z[0] - a[0]) * i / n, a[1] + (z[1] - a[1]) * i / n]]); espera(12)
             if solta: toque('touchEnd', []); espera(300)
         g.tap('.acervo button:text-is("Mago")'); espera(100); g.touchscreen.tap(*px(X, Y - 2)); espera(300); ve('toca no acervo e no mapa', S('Mago') == [X, Y - 2], S('Mago')); foto('cel_ficha'); dedo(px(X, Y - 2), px(X + 2, Y)); ve('um dedo arrasta a ficha', S('Mago') == [X + 2, Y], S('Mago'))
-        g.locator('[data-tela=fichas] .volta').tap(); espera(200); q = g.locator('.acervo button:text-is("Guerreira")').bounding_box(); dedo([q['x'] + 30, q['y'] + 30], px(X - 2, Y - 3), 14); ve('puxa do acervo para o mapa', S('Guerreira') == [X - 2, Y - 3], [S('Guerreira'), N()])
+        g.locator('[data-tela=fichas] .volta').tap(); espera(200); q = g.locator('.acervo button:text-is("Guerreira")'); q.evaluate("b=>{b.parentElement.scrollLeft=b.offsetLeft-60}"); espera(200); q = q.bounding_box(); dedo([q['x'] + 30, q['y'] + 30], px(X - 2, Y - 3), 14); ve('puxa do acervo para o mapa', S('Guerreira') == [X - 2, Y - 3], [S('Guerreira'), N()])
         s = S('Mago'); v = js('[M.app.V.x,M.app.V.y]'); a = px(*s); d = [a[0] - 60, a[1] - 60]; toque('touchStart', [a]); espera(30); toque('touchStart', [a, d]); espera(30)
         for i in range(1, 9): toque('touchMove', [[a[0] - i * 6, a[1] - i * 5], [d[0] - i * 6, d[1] - i * 5]]); espera(14)
         toque('touchEnd', []); espera(300); ve('dois dedos passeiam sem levar a ficha', S('Mago') == s and js('[M.app.V.x,M.app.V.y]') != v, [S('Mago'), s]); c.close()

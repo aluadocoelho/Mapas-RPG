@@ -34,7 +34,7 @@
     }
     // sair pela escada ou pelo prumo: o que ainda não existe nasce agora
     function vai(z, para) {
-      const m = app.mapa, cj = conj(); if (!cj || app.gesto) return false; const fo = fechados(cj); if (z === m.z) { if (fo.length) vira(fo, true); return false; } if (fo.length) { M.fora.abre(fo); dentro = true; mo.sujaPecas(); } if (cj.janela && !z) return volta(para); try { M.abreAndar(cj, z, mo.pecas()); } catch (e) { console.error(e); app.recado('Esse andar não saiu.'); return false; } if (!cj.andares[z]) return false; if (m.mundo) entra(cj, z); else if (!app.vaiAndar(z)) return false; if (para) { const r = app.area(), n = app.mapa, x = para.x + para.ox - n.ox, y = para.y + para.oy - n.oy, sx = (x - app.V.x) * app.V.z, sy = (y - app.V.y) * app.V.z; if (sx < 40 || sy < 40 || sx > r.width - 40 || sy > r.height - 40) app.vaiPara(app.prende({ ...app.V, x: x - r.width / app.V.z / 2, y: y - r.height / app.V.z / 2 }), 260); } return true;
+      const m = app.mapa, cj = conj(); if (!cj || app.gesto) return false; const fo = fechados(cj); if (z === m.z) { if (fo.length) vira(fo, true); return false; } if (fo.length) { M.fora.abre(fo); dentro = true; mo.sujaPecas(); } if (cj.janela && !z) return volta(para); try { M.abreAndar(cj, z, mo.pecas()); } catch (e) { console.error(e); app.recado('Esse andar não saiu.'); return false; } if (!cj.andares[z]) return false; if (m.mundo) entra(cj, z); else if (!app.vaiAndar(z)) return false; else if (!para) { const r = app.area(), n = app.mapa, V = app.V; if (V.x > n.larg - 4 || V.y > n.alt - 4 || V.x + r.width / V.z < 4 || V.y + r.height / V.z < 4) app.inteiro(260); /* torre longe da câmera: numa cena o andar pode ser bem menor que o térreo */ } if (para) { const r = app.area(), n = app.mapa, x = para.x + para.ox - n.ox, y = para.y + para.oy - n.oy, sx = (x - app.V.x) * app.V.z, sy = (y - app.V.y) * app.V.z; if (sx < 40 || sy < 40 || sx > r.width - 40 || sy > r.height - 40) app.vaiPara(app.prende({ ...app.V, x: x - r.width / app.V.z / 2, y: y - r.height / app.V.z / 2 }), 260); } return true;
     }
     M.vaiAoAndar = vai;
     // da mesa para um andar do lugar e de volta: a câmera não sai do ponto
@@ -74,6 +74,9 @@
       const m = app.mapa, P = mo.pecas(); if (o.t === 1) { app.esmaece(() => { poeT(o, 2); refaz(); }); return; } if (!M.receitaCasa(m, o, P)) { app.recado('Essa é pequena demais para ter lado de dentro.'); return; }
       app.esmaece(() => { H.abre(m); let r = null; try { r = M.levanta(m, o, P); } catch (e) { console.error(e); } if (!r || !r.novo) { H.cancela(); mo.sujaPecas(); if (r) { poeT(r.o, 1); refaz(); } else app.recado('Esse telhado não saiu.'); return; } H.marca(r.faixa); if (m.mundo) { M.guardaPredios(m); M.marcaTeto(m, r.novo); } const p = H.fecha(); mo.sujaPecas(); if (p) app.mudou(r.faixa); app.marcaEdicao(); chave = ''; achaPerto(); monta(); });
     }
+
+    // pela ficha que entrou numa casa fechada (js/portais.js)
+    M.abreTeto = o => { if (app.gesto || o.t === 1) return; dentro = true; montaTelhado(); telha(o); };
 
     // ---------- escadas: clicar leva
     const leva = o => (o.k === 'escada' || o.k === 'entrada') && o.la, coberta = o => M.sobTeto(app.mapa, mo.pecas(), o.x, o.y), escadaEm = (p, f = 0) => { let b = null, d = 1e9; for (const o of app.mapa.portais) { if (!leva(o) || coberta(o) || M.fora.em(app.mapa, o.x, o.y, false)) continue; const h = Math.hypot(o.x - p.x, o.y - p.y); if (h < o.t * .62 + f && h < d) { d = h; b = o; } } return b; };

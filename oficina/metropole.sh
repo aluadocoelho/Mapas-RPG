@@ -10,3 +10,4 @@ if [ "$3" != folha ]; then
   "$B" -b --factory-startup -t 3 -P metropole_faz.py -- modelos $c "$S/modelos/$c" $IDS 2>&1 | grep -E "^OK|ERRO|Error|line " | grep -v "Not freed"
   python empacota.py modelos ${c}_cidade "$S/modelos/$c" ../modelos/${c}_cidade.js
 fi
+[ "$c" = cyberpunk ] && python ponte_cyber.py      # a ponte do Cyberpunk vem do Moderno e entra por último

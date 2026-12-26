@@ -21,7 +21,7 @@
     const d = de(j, qs), l = Array.isArray(j.outros) ? j.outros.slice(0, 40) : []; for (const o of l) { if (!conhece(d, o)) { if (o && typeof o === 'object') M.universoDe(d).perdidos.push(o); continue; } const n = de({ ...o, formato: 'mundo-rpg', semente: d.semente }, []); if (poe(d, n) && o.id) { n.porLer = true; porLer.add(n); } } return d;
   };
   // as quadras de um plano ficam no disco até alguém ir para lá
-  M.acordaPlano = async d => { if (!d.porLer) return d; const qs = await M.guarda.pegaQuadras(d.id), t = de(cabeca(d), qs); for (const [k, q] of t.quadras) if (!d.quadras.has(k)) d.quadras.set(k, q); d.porLer = false; porLer.delete(d); return d; };
+  M.acordaPlano = async d => { if (!d.porLer) return d; const qs = await M.guarda.pegaQuadras(d.id), t = de(cabeca(d), qs); for (const [k, q] of t.quadras) if (!d.quadras.has(k)) d.quadras.set(k, q); if (t.cenas && !d.cenas) d.cenas = t.cenas; d.porLer = false; porLer.delete(d); return d; };
   M.empacotaMundo = async d => { const r = await emp(d), l = outros(d); if (l.length || r.outros) { r.outros = d.universo ? [...d.universo.perdidos] : []; for (const o of l) { await M.acordaPlano(o); const q = await emp(o); delete q.outros; r.outros.push(q); } if (!r.outros.length) delete r.outros; } return r; };
   M.desempacotaMundo = async j => { const l = Array.isArray(j && j.outros) ? j.outros.slice(0, 40) : [], d = await des({ ...j, outros: undefined }); for (const o of l) { if (!conhece(d, o)) { if (o && typeof o === 'object') M.universoDe(d).perdidos.push(o); continue; } poe(d, await des({ ...o, formato: 'mundo-rpg', semente: d.semente, outros: undefined })); } return d; };
   // o que mudou nos planos que não estão abertos

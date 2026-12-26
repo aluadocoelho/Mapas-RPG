@@ -24,7 +24,7 @@ M.parte(function (M) {
   };
   // a primeira família com peça na folha e peso de verdade; peso .01 é a peça comum que entra enquanto a própria não vem
   // cenários que já têm folha própria do campo; os outros usam o que houver na folha comum
-  C.folhas = ['dnd'];
+  C.folhas = ['dnd', 'cthulhu', 'cyberpunk', 'moderno'];
   M.campoPecas = function (m, l, pac) {
     const T = C[m.cenario] || C.dnd, D = C.dnd, so = m.cenario === 'dnd' ? null : D;
     for (const [n, x, y, g, e, f, v] of l) {

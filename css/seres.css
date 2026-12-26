@@ -18,6 +18,12 @@
 .ligas{display:flex;flex-wrap:wrap;gap:0 14px;margin-top:.2rem}
 .ligas button{color:var(--cor);padding:.35rem 0;text-underline-offset:3px}
 .ligas button:hover{text-decoration:underline}
+.ligas a{color:var(--cor);padding:.35rem 0;text-decoration:none;text-underline-offset:3px}
+.ligas a:hover{text-decoration:underline}
+.daficha{margin:.2rem 0 .7rem;color:var(--calmo);font-size:.95rem}
+.daficha p{display:flex;flex-wrap:wrap;gap:0 .5rem;margin:0}
+.daficha b{font-weight:500;color:var(--texto,inherit)}
+.acervo .posto canvas{opacity:.45}
 [data-tela=fichas] .trio button{padding:.48rem .1rem}
 [data-tela=fichas] .dupla+.chave{margin-top:.6rem}
 [data-tela=fichas] .mesa{margin:0 0 .7rem}

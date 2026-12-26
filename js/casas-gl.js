@@ -9,7 +9,7 @@ precision highp float; precision highp int; precision highp sampler2D; precision
 
   // ================================================================ texturas. Ladrilho sem emenda de 2 x 2 quadrados, v para cima
   // t: claridade, quanto da segunda cor, quanto da junta, brilho. h: relevo
-  const FS_TEX = CAB + M.GLSL_RUIDO + `uniform int uK; layout(location=0) out vec4 o; layout(location=1) out vec4 oh;
+  const FS_TEX = CAB + M.GLSL_RUIDO + `uniform int uK,uQ; out vec4 o; // uma saída por vez: com duas, o Chrome no Windows refaz o programa no primeiro desenho, e a tela parava 2,5 s
 float cx(vec2 d,float r){ return smoothstep(0.,r,min(d.x,d.y)); } // 0 na beira da peça, 1 dentro
 void main(){ vec2 u=gl_FragCoord.xy/${TT}.; int s=uK*37+5; vec4 t=vec4(.5,0.,0.,.05); float h=.5;
  float g=fb(u,3,4,s),g2=fb(u+.31,6,4,s+9),fi=fb(u,60,2,s+20);
@@ -40,7 +40,7 @@ void main(){ vec2 u=gl_FragCoord.xy/${TT}.; int s=uK*37+5; vec4 t=vec4(.5,0.,0.,
  else if(uK==23){ float v=fb(vec2(u.x*.35,u.y*2.6),16,4,s+3),w=vn(vec2(u.x*6.,u.y*96.),96,s+6),no=smoothstep(.10,.02,length((fract(u*vec2(2.,4.)+vec2(.3*g,.0))-.5)*vec2(.6,1.)))*step(.6,h1(pm(ivec2(floor(u*vec2(2.,4.)+vec2(.3*g,0.))),4),s)); t=vec4(.44+.30*(v-.5)+.12*(w-.5)-.16*no,v,.35*smoothstep(.62,.75,v),.06); h=.5+.4*(v-.5)+.2*(w-.5); }
  else if(uK==24){ t=vec4(.49+.06*(g2-.5)+.04*(fi-.5),g,0.,.10); h=.5+.15*(g2-.5)+.08*(fi-.5); }
  else { float a=0.,b=0.; for(int k=0;k<4;k++){ float n=12.+float(k)*6.; vec2 x=u*n; ivec2 i=ivec2(floor(x)); for(int y=-1;y<=1;y++)for(int q=-1;q<=1;q++){ ivec2 c=pm(i+ivec2(q,y),int(n)); vec2 r=fract(x)-vec2(q,y)-h2(c,s+k*5); float an=h1(c,s+k*5+1)*6.283; r=vec2(cos(an)*r.x+sin(an)*r.y,cos(an)*r.y-sin(an)*r.x); float d=1.-length(r*vec2(1.1,2.1)),z=(d*.7+.12*float(k)+.2*h1(c,s+k*5+2)); if(d>.35&&z>a){ a=z; b=h1(c,s+k*5+3); } } } t=vec4(.16+.42*a,b,.7*smoothstep(.45,.2,a),.10); h=a; }
- o=clamp(t,0.,1.); oh=vec4(h,0.,0.,1.); }`;
+ o=uQ==0?clamp(t,0.,1.):vec4(h,0.,0.,1.); }`;
   const VS_TELA = `#version 300 es
 void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2.-1.,0.,1.); }`;
   const FS_GRAVA = CAB + `uniform sampler2D uX; uniform float uF; uniform int uN; out vec4 o; float a(ivec2 p){ return texelFetch(uX,(p+${TT})&${TT - 1},0).r; } void main(){ ivec2 p=ivec2(gl_FragCoord.xy); if(uN==0){ o=texelFetch(uX,p,0); return; } float h=a(p),s=0.; vec2 d=vec2(a(p-ivec2(1,0))-a(p+ivec2(1,0)),a(p-ivec2(0,1))-a(p+ivec2(0,1)))*uF*1.6; for(int y=-2;y<=2;y++)for(int x=-2;x<=2;x++) s+=max(0.,a(p+ivec2(x,y)*2)-h); d/=sqrt(1.+dot(d,d)); o=vec4(d*.5+.5,clamp(1.-s*.16,0.,1.),1.); }`;
@@ -132,9 +132,9 @@ void pele(inout vec3 c,inout vec3 n,float em){ if(vTom.y>390.) return; float li=
     // ---------- texturas: uma camada por vez, na placa
     const arranjo = () => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 9, gl.RGBA8, TT, TT, NC); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const a = gl.getExtension('EXT_texture_filter_anisotropic'); if (a && !eu.leve) gl.texParameterf(gl.TEXTURE_2D_ARRAY, a.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
     function pinta() {
-      if (arr) return arr; C.forja(); const cor = arranjo(), nor = arranjo(), tmp = h.alvo([h.tex(TT, TT, gl.RGBA16F, gl.NEAREST), h.tex(TT, TT, gl.RGBA16F, gl.NEAREST)]), fb = gl.createFramebuffer(); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST);
-      for (let k = 0; k < NC; k++) { h.usa('casaTex'); h.vai(tmp); h.poe({ uK: k }); h.cheia(); h.usa('casaGrava'); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, TT, TT); [cor, nor].forEach((t, j) => { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, k); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); h.poe({ uX: tmp.ts[j], uF: FORCA[k], uN: j }); h.cheia(); }); }
-      for (const t of [cor, nor]) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } h.solta(tmp); gl.deleteFramebuffer(fb); return arr = { uFco: cor, uFno: nor };
+      if (arr) return arr; C.forja(); const cor = arranjo(), nor = arranjo(), tmp = [0, 1].map(() => h.alvo([h.tex(TT, TT, gl.RGBA16F, gl.NEAREST)])), fb = gl.createFramebuffer(); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST); gl.disable(gl.DEPTH_TEST);
+      for (let k = 0; k < NC; k++) { h.usa('casaTex'); tmp.forEach((a, j) => { h.vai(a); h.poe({ uK: k, uQ: j }); h.cheia(); }); h.usa('casaGrava'); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.viewport(0, 0, TT, TT); [cor, nor].forEach((t, j) => { gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, t, 0, k); gl.drawBuffers([gl.COLOR_ATTACHMENT0]); h.poe({ uX: tmp[j].ts[0], uF: FORCA[k], uN: j }); h.cheia(); }); }
+      for (const t of [cor, nor]) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); } tmp.forEach(h.solta); gl.deleteFramebuffer(fb); return arr = { uFco: cor, uFno: nor };
     }
     function linha(p) {
       const k = p.map(c => c.map(v => v | 0).join()).join(';'); let n = linhas.get(k); if (n !== undefined) return n; n = linhas.size % 1024; linhas.set(k, n); gl.activeTexture(gl.TEXTURE0); if (!pal) { pal = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, pal); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 17, 1024); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); }

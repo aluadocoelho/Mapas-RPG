@@ -5,7 +5,7 @@
    4. gradiente: a parte lavrada cai com a distância da cidade
    5. sem a marca doc.planeta.cidades não há campo nenhum */
 const fs = require('fs'), path = require('path'), src = fs.readFileSync(path.join(__dirname, '../js/genese.js'), 'utf8'), faz = () => new Function(src + ';return GENESE()')();
-const PL = { continentes: 7, gelo: true, relevo: true, cidades: 1 }, cens = process.argv.slice(2).length ? process.argv.slice(2) : ['dnd', 'cthulhu', 'cyberpunk', 'moderno']; let falhas = 0; const diz = (ok, t) => { if (!ok) falhas++; console.log((ok ? 'ok     ' : 'FALHA  ') + t); };
+const PL = { continentes: 7, gelo: true, relevo: true, cidades: +(process.env.MARCA || 1) }, cens = process.argv.slice(2).length ? process.argv.slice(2) : ['dnd', 'cthulhu', 'cyberpunk', 'moderno']; let falhas = 0; const diz = (ok, t) => { if (!ok) falhas++; console.log((ok ? 'ok     ' : 'FALHA  ') + t); };
 for (const cen of cens) {
   const A = faz(), D = A.nasce(20261, null, cen, PL), B = faz(); B.usa(D); const W = A.W, L = D.lugares.filter(o => o.g > 0 && !o.terreno), Q = 12, S = 40; let px = 0, dif = 0, pior = 0, np = 0, dp = 0, dentroE = 0, plantas = 0;
   const casa = (x0, y0, dx, dy) => {
